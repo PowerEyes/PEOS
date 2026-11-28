@@ -154,6 +154,22 @@ export async function setEntitlementEnforcement(mode: "log" | "enforce"): Promis
   };
 }
 
+export async function setMaintenanceMode(data: { enabled: boolean; message: string }): Promise<R> {
+  const a = await platformCtx(["super_admin"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const message = data.message.trim();
+  if (data.enabled && !message) return { error: "A maintenance message is required when maintenance mode is on." };
+  if (message.length > 500) return { error: "Message must be 500 characters or fewer." };
+  const { error } = await a.admin.from("platform_settings").upsert(
+    { key: "maintenance_mode", value: { enabled: data.enabled, message }, updated_at: new Date().toISOString(), updated_by: a.pu!.user_id },
+    { onConflict: "key" },
+  );
+  if (error) return { error: error.message };
+  await audit(a.admin, a.pu!, "maintenance.set", "platform_setting", "maintenance_mode", { enabled: data.enabled });
+  revalidatePath("/platform/maintenance");
+  return { ok: data.enabled ? "Maintenance mode enabled." : "Maintenance mode disabled." };
+}
+
 export async function publishAnnouncement(data: { title: string; body: string; target: "all" | "trialing" | "past_due" | "expired" }): Promise<R> {
   const a = await platformCtx(["super_admin", "support"]);
   if (a.error || !a.admin) return { error: a.error };
@@ -195,4 +211,25 @@ export async function revokeBreakGlass(grantId: string, orgId: string): Promise<
   await audit(a.admin, a.pu!, "break_glass.revoked", "organization", orgId, { grant_id: grantId });
   revalidatePath(`/platform/companies/${orgId}/records`);
   return { ok: "Access revoked." };
+}
+
+const LEAD_STATUSES = ["new", "contacted", "converted", "rejected"] as const;
+
+export async function setLeadStatus(id: string, status: string, note: string): Promise<R> {
+  const a = await platformCtx(["super_admin", "support"]);
+  if (a.error || !a.admin) return { error: a.error };
+  if (!LEAD_STATUSES.includes(status as (typeof LEAD_STATUSES)[number])) {
+    return { error: "Unknown lead status." };
+  }
+  if (note.length > 500) return { error: "Internal note must be 500 characters or fewer." };
+
+  const { error } = await a.admin
+    .from("saas_leads")
+    .update({ status, note: note.trim() || null, handled_by: a.pu!.user_id, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return { error: error.message };
+
+  await audit(a.admin, a.pu!, "lead.status_changed", "saas_lead", id, { status, note: note.trim() || null });
+  revalidatePath("/platform/leads");
+  return { ok: `Lead marked ${status}.` };
 }

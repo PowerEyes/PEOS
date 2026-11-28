@@ -1,28 +1,27 @@
 
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSite } from "@/lib/site-context";
 import Link from "next/link";
 import { Search, Package, Check, Clock, Truck, MapPin, Phone, ChevronRight } from "lucide-react";
 import { waHref } from "@/lib/wa";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import {
+  buildTimeline,
+  isTerminalStatus,
+  statusLabel,
+  STATUS_BADGE,
+  type OrderEvent,
+} from "@/lib/order-timeline";
 
-const STATUS_STEPS = [
-  { key:"draft",       label:"Order Placed",      icon:Check },
-  { key:"processing",  label:"Being Prepared",    icon:Clock },
-  { key:"lab_pending", label:"At Lab",            icon:Package },
-  { key:"in_workshop", label:"In Workshop",       icon:Package },
-  { key:"qc",          label:"Quality Check",     icon:Check },
-  { key:"ready",       label:"Ready for Pickup",  icon:Package },
-  { key:"delivered",   label:"Delivered",         icon:Truck },
-];
-const STEP_ORDER = ["draft","processing","lab_pending","in_workshop","qc","ready","delivered"];
-const STATUS_COLOR: Record<string,string> = {
-  delivered:"bg-emerald-500 text-white", ready:"bg-emerald-500 text-white",
-  in_workshop:"bg-violet-500 text-white", lab_pending:"bg-violet-500 text-white",
-  processing:"bg-amber-500 text-white", qc:"bg-orange-500 text-white",
-  cancelled:"bg-rose-500 text-white", draft:"bg-slate-400 text-white",
+const STEP_ICONS: Record<string, any> = {
+  draft: Check,
+  lab_pending: Package,
+  in_workshop: Package,
+  qc: Check,
+  ready: Package,
+  delivered: Truck,
 };
 const inr = (n:any) => `₹${Number(n||0).toLocaleString("en-IN")}`;
 
@@ -35,21 +34,38 @@ export default function TrackOrderPage() {
   const [err, setErr] = useState("");
   const [order, setOrder] = useState<any>(null);
 
+  // Checkout can hand the guest straight into a pre-filled tracker.
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const qc = p.get("code");
+    const qp = p.get("phone");
+    if (qc) setCode(qc.toUpperCase());
+    if (qp) setPhone(qp.replace(/\D/g, "").slice(0, 10));
+  }, []);
+
   async function track(e: React.FormEvent) {
     e.preventDefault();
     if (!code.trim() || !phone.trim()) return setErr("Please enter both your order number and phone number.");
     setBusy(true); setErr(""); setOrder(null);
     try {
-      const r = await fetch(`/api/track-order?code=${encodeURIComponent(code.trim().toUpperCase())}&phone=${encodeURIComponent(phone.trim().replace(/\D/g,""))}`);
+      const r = await fetch(`/api/track-order?code=${encodeURIComponent(code.trim().toUpperCase())}&phone=${encodeURIComponent(phone.trim().replace(/\D/g,"").slice(-10))}`);
       const d = await r.json();
-      if (!r.ok || d.error) return setErr(d.error || "Order not found. Please check your order number and phone number.");
+      if (!r.ok || d.error) {
+        setErr(d.error || "Order not found. Please check your order number and phone number.");
+        return;
+      }
       setOrder(d);
-    } catch { setErr("Something went wrong. Please try again or contact us on WhatsApp."); }
-    setBusy(false);
+    } catch {
+      setErr("Something went wrong. Please try again or contact us on WhatsApp.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const st = order?.status ?? "draft";
-  const currentStepIdx = STEP_ORDER.indexOf(st);
+  const timelineEvents = (order?.events ?? []) as OrderEvent[];
+  const steps = buildTimeline(st, timelineEvents, Boolean(order?.needs_lab));
+  const terminal = isTerminalStatus(st);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -102,42 +118,89 @@ export default function TrackOrderPage() {
                   <p className="font-extrabold text-xl text-navy-900">#{order.code}</p>
                   <p className="text-sm text-slate-500 mt-0.5">Placed on {new Date(order.created_at).toLocaleDateString("en-IN",{dateStyle:"medium"})}</p>
                 </div>
-                <span className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${STATUS_COLOR[st]||"bg-slate-400 text-white"}`}>
-                  {st.replace("_"," ")}
+                <span className={`rounded-full px-4 py-1.5 text-xs font-bold ${STATUS_BADGE[st]||"bg-slate-400 text-white"}`}>
+                  {statusLabel(st)}
                 </span>
               </div>
 
-              {/* Step progress */}
-              {st !== "cancelled" && (
-                <div className="relative">
-                  <div className="absolute left-3.5 top-3 bottom-3 w-px bg-slate-200"/>
-                  <div className="space-y-4">
-                    {STATUS_STEPS.filter(s=>STEP_ORDER.includes(s.key)).map(s=>{
-                      const idx = STEP_ORDER.indexOf(s.key);
-                      const done = currentStepIdx >= idx;
-                      const current = currentStepIdx === idx;
-                      return (
-                        <div key={s.key} className="flex items-center gap-4">
-                          <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 z-10 ${done?"bg-navy-800 border-navy-800 text-white":"bg-white border-slate-200 text-slate-300"}`}>
-                            {done?<Check size={13}/>:<s.icon size={13}/>}
-                          </div>
-                          <div className="flex-1">
-                            <p className={`text-sm font-medium ${done?"text-navy-900":"text-slate-400"}`}>{s.label}</p>
-                            {current&&<p className="text-xs text-gold-600 font-semibold">← Current status</p>}
-                          </div>
-                        </div>);})}
-                  </div>
+              {/* Step progress — from the same event history as the logged-in view */}
+              <div className="relative">
+                <div className="absolute left-3.5 top-3 bottom-3 w-px bg-slate-200"/>
+                <div className="space-y-4">
+                  {steps.map((s) => {
+                    const Icon = STEP_ICONS[s.key] ?? Package;
+                    return (
+                      <div key={s.key} className="flex items-center gap-4">
+                        <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 z-10 ${
+                          s.done || s.current ? "bg-navy-800 border-navy-800 text-white"
+                            : s.skipped ? "bg-slate-50 border-slate-200 text-slate-300"
+                            : "bg-white border-slate-200 text-slate-300"
+                        }`}>
+                          {s.done ? <Check size={13}/> : s.skipped ? <span className="text-[11px]">—</span> : <Icon size={13}/>}
+                        </div>
+                        <div className="flex-1">
+                          <p className={`text-sm font-medium ${s.done || s.current ? "text-navy-900" : s.skipped ? "text-slate-300 line-through" : "text-slate-400"}`}>
+                            {s.label}
+                          </p>
+                          {s.current && <p className="text-xs text-gold-600 font-semibold">← Current status</p>}
+                          {s.skipped && <p className="text-xs text-slate-400">Not needed for this order</p>}
+                          {s.at && !s.current && !s.skipped && (
+                            <p className="text-[11px] text-slate-400 mt-0.5">
+                              {new Date(s.at).toLocaleDateString("en-IN", { dateStyle: "medium" })}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {terminal && (
+                <div className="mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+                  ✗ This order was {statusLabel(st).toLowerCase()}. If you paid online, your refund will be processed within 5–7 business days.
                 </div>)}
 
-              {st === "cancelled" && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
-                  ✗ This order was cancelled. If you paid online, your refund will be processed within 5–7 business days.
-                </div>)}
-
-              {order.needs_lab && !["delivered","cancelled"].includes(st) && (
+              {order.needs_lab && st !== "delivered" && !terminal && (
                 <div className="mt-4 rounded-xl bg-blue-50 border border-blue-100 p-3 text-sm text-blue-700">
                   🔭 Your prescription lenses are being prepared. We'll WhatsApp you on {phone} when they're ready.
                 </div>)}
+            </div>
+
+            {/* Status history */}
+            <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-5">
+              <p className="font-bold text-navy-900 mb-4">Status History</p>
+              {timelineEvents.length === 0 ? (
+                <p className="text-sm text-slate-500">No status changes yet — updates appear here automatically.</p>
+              ) : (
+                <div className="relative">
+                  <div className="absolute left-3.5 top-3 bottom-3 w-px bg-slate-200"/>
+                  <div className="space-y-4">
+                    {timelineEvents.map((e, i) => {
+                      const latest = i === timelineEvents.length - 1;
+                      return (
+                        <div key={e.id ?? `${e.at ?? "event"}-${i}`} className="flex items-start gap-4 relative">
+                          <div className={`z-10 mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 ${latest ? "border-navy-800 bg-navy-800" : "border-slate-200 bg-white"}`}>
+                            {latest ? <Check size={13} className="text-white"/> : <Clock size={13} className="text-slate-400"/>}
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-sm font-semibold text-navy-900">
+                              {e.to_status ? statusLabel(e.to_status) : "Updated"}
+                              {e.from_status && <span className="font-normal text-slate-400">{" "}from {statusLabel(e.from_status)}</span>}
+                            </p>
+                            {e.note && <p className="text-xs text-slate-500">{e.note}</p>}
+                            {e.at && (
+                              <p className="text-xs text-slate-400 mt-0.5">
+                                {new Date(e.at).toLocaleDateString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Order items */}

@@ -17,6 +17,12 @@ export type RxSnapshot = {
   usage: string | null;
   requires_add: boolean;
   captured_at: string;
+  /** Optional hard-copy evidence. `image_path` is a private bucket object;
+   *  `rx_consent` is the customer's confirmation when no hard copy exists. */
+  image_path?: string | null;
+  source?: string;
+  rx_consent?: boolean;
+  rx_consent_at?: string | null;
 };
 
 const num = (value: unknown): number | null => {

@@ -29,6 +29,12 @@ export type CartItem = {
   requires_add?: boolean;
   rx?: any;
   rx_snapshot?: any;
+  /** Hard-copy prescription evidence (photo in the private bucket, or the
+   *  customer's confirmation that the entered powers are correct). */
+  rx_photo_path?: string | null;
+  rx_photo_meta?: any | null;
+  rx_consent?: boolean;
+  rx_consent_at?: string | null;
 };
 
 type CartState = {
@@ -52,7 +58,7 @@ function reducer(state: CartState, action: Action): CartState {
     case "REMOVE": return { ...state, items: state.items.filter(i => i.id !== action.id) };
     case "QTY":
       if (action.qty <= 0) return { ...state, items: state.items.filter(i => i.id !== action.id) };
-      return { ...state, items: state.items.map(i => i.id===action.id ? {...i, qty:action.qty, total:i.framePrice*action.qty+i.lensTotal} : i) };
+      return { ...state, items: state.items.map(i => i.id===action.id ? {...i, qty:action.qty, total:(i.framePrice+i.lensTotal)*action.qty} : i) };
     case "COUPON": return { ...state, coupon: action.code, discount: action.discount };
     case "CLEAR":  return { items:[], coupon:"", discount:0 };
     default:       return state;
@@ -146,7 +152,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         lens_package: item.lensPackageName ?? item.lensPackage ?? null,
         lens_total:   item.lensTotal,
         total:        item.total,
-        rx_data:      item.rx ?? null,
+        rx_data:      item.rx
+          ? {
+              ...item.rx,
+              rx_photo_path: item.rx_photo_path ?? null,
+              rx_photo_meta: item.rx_photo_meta ?? null,
+              rx_consent: Boolean(item.rx_consent),
+              rx_consent_at: item.rx_consent_at ?? null,
+            }
+          : null,
       }));
       await sb.from("cart_items").insert(rows);
     } catch (e) {

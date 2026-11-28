@@ -6,6 +6,7 @@ import { normalizeCartItems } from "@/lib/cart-normalize";
 import { FALLBACK_LENS_USAGE, usageByCode, type LensUsage } from "@/lib/lens-usage";
 import { prescriptionIsComplete, toRxSnapshot, type RxSnapshot } from "@/lib/prescription";
 import { applyDiscountCap, getMaxDiscountPct } from "@/lib/discounts";
+import { getStorefrontConfig } from "@/lib/storefront-config";
 
 const clean = (v: unknown, n: number) => typeof v === "string" ? v.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n) : "";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,6 +34,8 @@ export async function POST(req: Request) {
 
   try {
     const orgId = await getOrgId(), db = serviceDb();
+    // Tenant-scoped anon read; the public view is already filtered by RLS.
+    const storefront = await getStorefrontConfig();
     const productIds = [...new Set(lines.filter((l) => l.productId).map((l) => l.productId!))];
     const packageIds = [...new Set(lines.filter((l) => l.lensPackageId).map((l) => l.lensPackageId!))];
     const optionIds = [...new Set(lines.flatMap((l) => l.optionIds))];
@@ -114,6 +117,54 @@ export async function POST(req: Request) {
       subtotal += unit * line.qty;
     }
 
+    // Hard-copy photo OR an explicit accuracy consent must travel with every
+    // prescription order. The wizard enforces this in the UI; re-check it here
+    // so an edited localStorage cart cannot bypass it.
+    const rxLine = lines.find((line) => line.kind === "lens" && line.requires_rx);
+    const meta = rxLine?.rx_photo_meta;
+    const rxEvidence = {
+      rx_photo_path: rxLine?.rx_photo_path ?? null,
+      rx_photo_meta: meta && typeof meta === "object" ? {
+        format: clean(meta.format, 20),
+        bytes: Number(meta.bytes) || 0,
+        compressedBytes: Number(meta.compressedBytes) || 0,
+        width: Number(meta.width) || 0,
+        height: Number(meta.height) || 0,
+      } : null,
+      rx_consent: Boolean(rxLine?.rx_consent),
+      rx_consent_at: /^\d{4}-\d{2}-\d{2}T/.test(clean(rxLine?.rx_consent_at, 40))
+        ? clean(rxLine?.rx_consent_at, 40)
+        : new Date().toISOString(),
+    };
+    if (prescriptionRequired && !rxEvidence.rx_photo_path && !rxEvidence.rx_consent) {
+      return NextResponse.json({
+        error: "Upload a photo of your prescription or confirm that the powers you entered are correct.",
+      }, { status: 400 });
+    }
+    if (rxEvidence.rx_photo_path) {
+      const photoPath = clean(rxEvidence.rx_photo_path, 120);
+      const parts = photoPath.split("/");
+      if (parts.length !== 2 || parts[0] !== orgId || !parts[1].endsWith(".jpg") || !UUID.test(parts[1].slice(0, -4))) {
+        return NextResponse.json({ error: "The prescription photo is invalid. Please upload it again." }, { status: 400 });
+      }
+      const { data: objects } = await serviceDb().storage
+        .from("prescriptions")
+        .list(parts[0], { search: parts[1], limit: 1 });
+      if (!objects?.some((o) => o.name === parts[1])) {
+        return NextResponse.json({ error: "The prescription photo could not be found. Please upload it again." }, { status: 400 });
+      }
+      rxEvidence.rx_photo_path = photoPath;
+    }
+    if (prescriptionSnapshot) {
+      prescriptionSnapshot = {
+        ...prescriptionSnapshot,
+        image_path: rxEvidence.rx_photo_path,
+        source: rxEvidence.rx_photo_path ? "external" : "manual",
+        rx_consent: rxEvidence.rx_consent,
+        rx_consent_at: rxEvidence.rx_consent_at,
+      };
+    }
+
     if (subtotal <= 0 || subtotal > 500000) {
       return NextResponse.json({ error: "The cart total is outside the supported range." }, { status: 400 });
     }
@@ -171,11 +222,17 @@ export async function POST(req: Request) {
       return sum + round2(line.qty * line.unit * (1 - discountPct / 100));
     }, 0));
 
-    const deliveryFee = body.delivery === "delivery" ? 99 : 0;
+    // The fee is a real quote line, so the charged total, the saved quote and
+    // the line sum all use the same resolved value. Free shipping is applied
+    // before the line is created and never leaves an orphaned zero-fee line.
+    const wantsDelivery = body.delivery === "delivery";
+    const deliveryFee = wantsDelivery && netSubtotal < storefront.freeShippingThreshold
+      ? round2(storefront.deliveryFee)
+      : 0;
     if (deliveryFee) saleLines.push({ line_type: "service", description: "Delivery fee", unit_price: deliveryFee, tax_pct: 0, qty: 1, discount_pct: 0 });
     const saleTotal = round2(netSubtotal + deliveryFee);
     const amountMinor = Math.round(saleTotal * 100);
-    const address = body.delivery === "delivery" ? {
+    const address = wantsDelivery ? {
       name: clean(body.address?.name, 80),
       phone: clean(body.address?.phone, 20).replace(/\D/g, "").slice(-10),
       email: clean(body.address?.email, 120),
@@ -184,7 +241,20 @@ export async function POST(req: Request) {
       state: clean(body.address?.state, 60),
       pincode: clean(body.address?.pincode, 10),
     } : null;
-    if (address && (address.phone.length !== 10 || !address.line1 || !address.city || !address.pincode)) {
+    // Pickup quotes have no postal address, but the phone is still what
+    // identifies the customer and what /api/track-order looks orders up by —
+    // so the contact is always saved on the quote. Without it order-confirm
+    // had nothing to read and every pickup order failed with
+    // "A valid 10-digit customer phone is required."
+    const customer = {
+      name: clean(body.address?.name || body.notes?.name, 80),
+      phone: clean(body.address?.phone || body.notes?.phone, 20).replace(/\D/g, "").slice(-10),
+      email: clean(body.address?.email || body.notes?.email, 120),
+    };
+    if (customer.phone.length !== 10) {
+      return NextResponse.json({ error: "Enter a valid 10-digit customer phone number." }, { status: 400 });
+    }
+    if (address && (!address.line1 || !address.city || !address.pincode)) {
       return NextResponse.json({ error: "Complete the delivery address before paying." }, { status: 400 });
     }
 
@@ -200,10 +270,13 @@ export async function POST(req: Request) {
       discount_capped: discountCapped,
       prescription_required: prescriptionRequired,
       prescription_snapshot: prescriptionSnapshot,
+      rx_evidence: rxEvidence,
       delivery_fee: deliveryFee,
-      delivery: body.delivery === "delivery" ? "delivery" : "pickup",
+      currency: storefront.currency,
+      delivery: wantsDelivery ? "delivery" : "pickup",
       branch_id: branch.id,
       branch_name: branch.name,
+      customer,
       address,
     };
     const { data: saved, error: qe } = await db.from("checkout_quotes")

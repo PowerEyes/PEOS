@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import type { User } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -29,7 +30,25 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  // A deleted user or an expired/rotated refresh token must resolve to
+  // anonymous, not throw into every request. signOut({ scope: "local" }) clears
+  // the stale auth cookies through the handlers above without a network call.
+  let user: User | null = null;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (!error) user = data.user;
+  } catch {
+    // Network failure during auth is treated as anonymous.
+  }
+  if (!user) {
+    try { await supabase.auth.signOut({ scope: "local" }); } catch {}
+    // Belt-and-braces: signOut can fail if the refresh token is already gone.
+    for (const c of request.cookies.getAll()) {
+      if (/^sb-.*-auth-token$/.test(c.name)) {
+        response.cookies.set({ name: c.name, value: "", maxAge: 0, path: "/" });
+      }
+    }
+  }
 
   // Protected routes. A client-controlled cookie must never bypass auth.
   // Demo tenants are created by /api/demo and still require a real session.
@@ -43,5 +62,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|api/).*)"],
 };

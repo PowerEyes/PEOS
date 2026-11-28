@@ -1,10 +1,20 @@
 name: CI
 
+# Static gates are advisory only. The release verdict stays NO-GO until
+# migrations are applied in staging, external credential rotation is complete,
+# SQL/ERP/web gates are green, and a human signs off the go-live checklist.
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  PNPM_VERSION: 9.12.0
 
 jobs:
   typecheck:
@@ -13,13 +23,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      # Explicit per-app gates so an aggregate turbo cache cannot hide a failure.
+      - run: pnpm --filter @poweros/erp typecheck
+      - run: pnpm --filter @poweros/web typecheck
 
   lint:
     runs-on: ubuntu-latest
@@ -27,7 +41,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -41,7 +56,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -57,3 +73,263 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/verify-migrations.mjs
+
+  build:
+    name: build (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+  sql-suites:
+    name: SQL suites (disposable DB only)
+    needs: verify-migrations
+    # Opt-in repository variable. Absent = skipped = NO-GO (never a false GO).
+    if: vars.ENABLE_MUTATING_E2E == '1'
+    runs-on: ubuntu-latest
+    env:
+      E2E_DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+      E2E_DISPOSABLE_DB_HOSTS: ${{ vars.E2E_DISPOSABLE_DB_HOSTS }}
+      E2E_FORBIDDEN_DB_HOSTS: ${{ vars.E2E_FORBIDDEN_DB_HOSTS }}
+      E2E_DB_ENVIRONMENT: ${{ vars.E2E_DB_ENVIRONMENT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assert disposable database
+        id: db_guard
+        shell: bash
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const raw = process.env.E2E_DATABASE_URL || "";
+          const hosts = (value) => (value || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+          const allowedHosts = hosts(process.env.E2E_DISPOSABLE_DB_HOSTS);
+          const forbiddenHosts = hosts(process.env.E2E_FORBIDDEN_DB_HOSTS);
+          const envLabel = (process.env.E2E_DB_ENVIRONMENT || "").toLowerCase();
+          let disposable = false;
+          try {
+            const u = new URL(raw);
+            const host = u.hostname.toLowerCase();
+            const loopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
+            const namedDisposable = /(^|[.-])(e2e|test|testing|staging|stage|disposable|scratch|sandbox)([.-]|$)/i.test(host);
+            const namedProduction = /(^|[.-])(prod|production|live)([.-]|$)/i.test(host);
+            disposable =
+              /^postgres(?:ql)?:$/.test(u.protocol) &&
+              Boolean(u.username) && Boolean(u.password) &&
+              !namedProduction &&
+              !/(prod|live)/.test(envLabel) &&
+              !forbiddenHosts.includes(host) &&
+              (loopback || allowedHosts.includes(host) || namedDisposable);
+          } catch {
+            disposable = false;
+          }
+          console.log(`disposable=${disposable ? "true" : "false"}`);
+          NODE
+
+      - name: NO-GO notice when no disposable database is configured
+        if: steps.db_guard.outputs.disposable != 'true'
+        shell: bash
+        run: echo "::warning::NO-GO: SQL suites skipped. Set a disposable E2E_DATABASE_URL and E2E_DISPOSABLE_DB_HOSTS before treating CI as release evidence."
+
+      - name: Refuse a non-disposable database URL
+        if: steps.db_guard.outputs.disposable != 'true' && env.E2E_DATABASE_URL != ''
+        shell: bash
+        run: echo "::error::E2E_DATABASE_URL is not an approved disposable database; refusing to run SQL suites." && exit 1
+
+      # Every top-level suite runs in its own transaction and must be pointed at
+      # a fully migrated scratch DB. Disabled suites under supabase/tests/disabled
+      # are deliberately excluded by the glob.
+      - name: Run SQL suites
+        if: steps.db_guard.outputs.disposable == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          for f in supabase/tests/*.sql; do
+            echo "::group::SQL suite: $f"
+            if psql "$E2E_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" > /tmp/poweros-sql.log 2>&1; then
+              tail -n 15 /tmp/poweros-sql.log
+            else
+              echo "::error::SQL suite failed: $f"
+              tail -n 40 /tmp/poweros-sql.log
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
+
+  e2e-erp-web:
+    name: E2E (ERP + web projects)
+    needs: [typecheck, build]
+    # Opt-in only. Never inject production/live service-role credentials here.
+    if: vars.ENABLE_MUTATING_E2E == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      E2E_DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
+      E2E_DISPOSABLE_DB_HOSTS: ${{ vars.E2E_DISPOSABLE_DB_HOSTS }}
+      E2E_FORBIDDEN_DB_HOSTS: ${{ vars.E2E_FORBIDDEN_DB_HOSTS }}
+      E2E_DB_ENVIRONMENT: ${{ vars.E2E_DB_ENVIRONMENT }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.E2E_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.E2E_SUPABASE_ANON_KEY }}
+      ERP_EMAIL: ${{ secrets.E2E_ERP_EMAIL }}
+      ERP_PASSWORD: ${{ secrets.E2E_ERP_PASSWORD }}
+      RUN_MUTATING_E2E: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Assert disposable database
+        id: db_guard
+        shell: bash
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const raw = process.env.E2E_DATABASE_URL || "";
+          const hosts = (value) => (value || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+          const allowedHosts = hosts(process.env.E2E_DISPOSABLE_DB_HOSTS);
+          const forbiddenHosts = hosts(process.env.E2E_FORBIDDEN_DB_HOSTS);
+          const envLabel = (process.env.E2E_DB_ENVIRONMENT || "").toLowerCase();
+          let disposable = false;
+          try {
+            const u = new URL(raw);
+            const host = u.hostname.toLowerCase();
+            const loopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
+            const namedDisposable = /(^|[.-])(e2e|test|testing|staging|stage|disposable|scratch|sandbox)([.-]|$)/i.test(host);
+            const namedProduction = /(^|[.-])(prod|production|live)([.-]|$)/i.test(host);
+            disposable =
+              /^postgres(?:ql)?:$/.test(u.protocol) &&
+              Boolean(u.username) && Boolean(u.password) &&
+              !namedProduction &&
+              !/(prod|live)/.test(envLabel) &&
+              !forbiddenHosts.includes(host) &&
+              (loopback || allowedHosts.includes(host) || namedDisposable);
+          } catch {
+            disposable = false;
+          }
+          console.log(`disposable=${disposable ? "true" : "false"}`);
+          NODE
+
+      - name: Require E2E app credentials
+        id: creds_guard
+        if: steps.db_guard.outputs.disposable == 'true'
+        shell: bash
+        run: |
+          ok=true
+          [ -n "$ERP_EMAIL" ] || ok=false
+          [ -n "$ERP_PASSWORD" ] || ok=false
+          [ -n "$NEXT_PUBLIC_SUPABASE_URL" ] || ok=false
+          [ -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ] || ok=false
+          echo "credentials=$ok" >> "$GITHUB_OUTPUT"
+
+      - name: NO-GO notice when E2E prerequisites are absent
+        if: steps.db_guard.outputs.disposable != 'true' || steps.creds_guard.outputs.credentials != 'true'
+        shell: bash
+        run: echo "::warning::NO-GO: mutating E2E skipped; disposable DB or E2E-scoped app credentials are missing."
+
+      - name: Refuse a non-disposable database URL
+        if: steps.db_guard.outputs.disposable != 'true' && env.E2E_DATABASE_URL != ''
+        shell: bash
+        run: echo "::error::E2E_DATABASE_URL is not an approved disposable database; refusing to run mutating E2E." && exit 1
+
+      - name: Install dependencies and Playwright browser
+        if: steps.db_guard.outputs.disposable == 'true' && steps.creds_guard.outputs.credentials == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Start ERP and web apps
+        if: steps.db_guard.outputs.disposable == 'true' && steps.creds_guard.outputs.credentials == 'true'
+        shell: bash
+        run: |
+          pnpm --filter @poweros/erp dev > /tmp/poweros-erp.log 2>&1 &
+          pnpm --filter @poweros/web dev > /tmp/poweros-web.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl --fail --silent http://127.0.0.1:3001/login > /dev/null && curl --fail --silent http://127.0.0.1:3000 > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -n 50 /tmp/poweros-erp.log /tmp/poweros-web.log || true
+          exit 1
+
+      - name: Playwright ERP project
+        if: steps.db_guard.outputs.disposable == 'true' && steps.creds_guard.outputs.credentials == 'true'
+        run: pnpm test:e2e:erp
+
+      - name: Playwright web project
+        if: steps.db_guard.outputs.disposable == 'true' && steps.creds_guard.outputs.credentials == 'true'
+        run: pnpm test:e2e:web
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
+
+  release-verdict:
+    name: release verdict
+    if: always()
+    needs: [typecheck, lint, unit-tests, verify-migrations, build, sql-suites, e2e-erp-web]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record verdict (always NO-GO until human release gates close)
+        shell: bash
+        env:
+          TYPECHECK: ${{ needs.typecheck.result }}
+          LINT: ${{ needs.lint.result }}
+          UNIT: ${{ needs.unit-tests.result }}
+          MIGRATIONS: ${{ needs.verify-migrations.result }}
+          BUILD: ${{ needs.build.result }}
+          SQL: ${{ needs.sql-suites.result }}
+          E2E: ${{ needs.e2e-erp-web.result }}
+        run: |
+          results=(
+            "typecheck:$TYPECHECK"
+            "lint:$LINT"
+            "unit-tests:$UNIT"
+            "verify-migrations:$MIGRATIONS"
+            "build:$BUILD"
+            "sql-suites:$SQL"
+            "e2e-erp-web:$E2E"
+          )
+          incomplete=0
+          {
+            echo "## Release verdict: **NO-GO / NOT PRODUCTION-READY**"
+            echo
+            echo "| Gate | Result |"
+            echo "| --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for item in "${results[@]}"; do
+            name="${item%%:*}"
+            state="${item#*:}"
+            echo "| $name | $state |" >> "$GITHUB_STEP_SUMMARY"
+            case "$state" in success) ;; *) incomplete=1 ;; esac
+          done
+          {
+            echo
+            if [ "$incomplete" -eq 1 ]; then
+              echo "One or more gates failed, were skipped, or were not configured. The release remains NO-GO."
+            else
+              echo "All CI gates are green, but staging migration apply, credential rotation and human sign-off are still outstanding. The release remains NO-GO."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$incomplete" -eq 1 ]; then
+            echo "::warning::NO-GO: one or more CI gates did not succeed."
+          fi

@@ -44,15 +44,15 @@ function Detail({ id, onClose, onConvert }: { id: string | null; onClose: () => 
         {rx && <div className="rounded-2xl bg-navy-50 p-4 text-sm">
           <div className="mb-1 flex flex-wrap items-center gap-2">
             <p className="font-semibold">Prescription {rx.rx_code}</p>
-            {rx.source === "external" && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">External{rx.external_practice ? ` · ${rx.external_practice}` : ""}</span>}
-            {d.rx_consent && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800" title="Staff record: the customer consented to proceed without a paper prescription.">Rx consent recorded</span>}
+            {(rx.source === "external" || rx.image_path) && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Hard copy uploaded{rx.external_practice ? ` · ${rx.external_practice}` : ""}</span>}
+            {d.rx_consent && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800" title={d.rx_consent_at ? `Customer confirmed the entered powers on ${new Date(d.rx_consent_at).toLocaleString("en-IN")}.` : "Customer confirmed the entered powers are correct."}>Customer Rx consent{d.rx_consent_at ? ` · ${new Date(d.rx_consent_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}` : ""}</span>}
             {!d.rx_consent && !rx.image_path && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">No hard copy on file</span>}
           </div>
           <div className="grid grid-cols-2 gap-3"><p>OD: {fmt(rx.od_sph)} / {fmt(rx.od_cyl)} x {rx.od_axis ?? "-"} {rx.od_add ? `ADD ${fmt(rx.od_add)}` : ""}</p><p>OS: {fmt(rx.os_sph)} / {fmt(rx.os_cyl)} x {rx.os_axis ?? "-"} {rx.os_add ? `ADD ${fmt(rx.os_add)}` : ""}</p></div>
           <div className="mt-2 flex items-start gap-3">
             <p className="flex-1 text-xs text-slate-500">PD {rx.pd_far ?? "-"} / {rx.pd_near ?? "-"} mm. Saved with the {d.kind} so later edits do not change it.</p>
             {rxImg && <a href={rxImg} target="_blank" rel="noreferrer" className="shrink-0"><img src={rxImg} alt="Prescription hard copy" className="h-16 w-16 rounded-lg border border-navy-100 bg-white object-cover" /></a>}
-            {!rxImg && !d.rx_consent && <span className="shrink-0 rounded-lg border border-dashed border-rose-300 px-2 py-1 text-[10px] text-rose-500">No photo</span>}
+            {!rxImg && !d.rx_consent && <span className="shrink-0 rounded-lg border border-dashed border-rose-300 px-2 py-1 text-[10px] text-rose-500">Photo unavailable</span>}
           </div>
         </div>}
         {d.kind === "order" && events.length > 0 && (

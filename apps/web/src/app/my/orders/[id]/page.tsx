@@ -2,43 +2,30 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
+import { serviceDb } from "@/lib/tenant";
 import { PortalLayout } from "@/components/PortalLayout";
 import { LiveRefresh } from "@/components/LiveRefresh";
 import { ChevronLeft, Package, MapPin, CreditCard, Phone, Check, Clock, Truck, Star } from "lucide-react";
 import { getSiteSettings } from "@/lib/site";
 import { waHref } from "@/lib/wa";
+import {
+  buildTimeline,
+  isTerminalStatus,
+  statusLabel,
+  STATUS_BADGE_SOFT,
+  type OrderEvent,
+} from "@/lib/order-timeline";
 
 const inr = (n: any) => `₹${Number(n||0).toLocaleString("en-IN")}`;
 const dStr = (d: string) => d ? new Date(d).toLocaleDateString("en-IN",{dateStyle:"medium"}) : "—";
 
-const STATUS_STEPS = [
-  { key:"draft",       label:"Order Placed",     icon:Check },
-  { key:"processing",  label:"Being Prepared",   icon:Clock },
-  { key:"lab_pending", label:"At the Lab",       icon:Star  },
-  { key:"in_workshop", label:"In Workshop",      icon:Star  },
-  { key:"qc",          label:"Quality Check",    icon:Check },
-  { key:"ready",       label:"Ready for Pickup", icon:Package },
-  { key:"delivered",   label:"Delivered",        icon:Truck },
-];
-
-const STATUS_COLOR: Record<string,string> = {
-  delivered:"text-emerald-600 bg-emerald-50 border-emerald-200",
-  ready:"text-emerald-700 bg-emerald-50 border-emerald-200",
-  shipped:"text-blue-600 bg-blue-50 border-blue-200",
-  cancelled:"text-rose-600 bg-rose-50 border-rose-200",
-  processing:"text-amber-600 bg-amber-50 border-amber-200",
-  lab_pending:"text-violet-600 bg-violet-50 border-violet-200",
-  in_workshop:"text-violet-600 bg-violet-50 border-violet-200",
-  qc:"text-orange-600 bg-orange-50 border-orange-200",
-  draft:"text-slate-600 bg-slate-50 border-slate-200",
-};
-
-const STEP_ORDER = ["draft","processing","lab_pending","in_workshop","qc","ready","delivered"];
-
-const STATUS_LABEL: Record<string,string> = {
-  draft:"Order Placed", sent:"Order Placed", processing:"Being Prepared", lab_pending:"At the Lab",
-  in_workshop:"In Workshop", qc:"Quality Check", ready:"Ready for Pickup", delivered:"Delivered",
-  cancelled:"Cancelled", converted:"Converted",
+const STEP_ICONS: Record<string, any> = {
+  draft: Check,
+  lab_pending: Star,
+  in_workshop: Star,
+  qc: Check,
+  ready: Package,
+  delivered: Truck,
 };
 
 export default async function OrderDetailPage({ params }: { params: { id: string } }) {
@@ -50,21 +37,37 @@ export default async function OrderDetailPage({ params }: { params: { id: string
   const { data: customer } = await sb.from("customers").select("id,full_name,phone").eq("auth_user_id", user.id).maybeSingle();
   if (!customer) redirect("/my/login");
 
-  const [{ data: order }, { data: events }] = await Promise.all([
+  const [{ data: order }, { data: events, error: eventsError }] = await Promise.all([
     sb.from("sales")
-      .select("id,code,status,payment_status,grand_total,paid_total,needs_lab,created_at,notes,supply_type,sale_lines(id,description,details,qty,line_total,line_type),payments(amount,method,reference,paid_at)")
+      .select("id,code,status,payment_status,grand_total,paid_total,needs_lab,created_at,notes,supply_type,rx_snapshot,rx_consent,rx_consent_at,sale_lines(id,description,details,qty,line_total,line_type),payments(amount,method,reference,paid_at)")
       .eq("id", params.id).eq("customer_id", customer.id).eq("kind","order").maybeSingle(),
-    sb.from("sale_events").select("from_status,to_status,note,at")
+    sb.from("sale_events").select("id,from_status,to_status,note,at")
       .eq("sale_id", params.id).order("at", { ascending: true }),
   ]);
 
   if (!order) notFound();
+  if (eventsError) console.error("sale_events load failed:", eventsError.message);
+
+  // The hard copy lives in a private bucket. Sign it server-side so the
+  // customer can see exactly what the store will use to make their lenses.
+  let rxPhotoUrl = "";
+  const rxPath = (order.rx_snapshot as any)?.image_path;
+  if (typeof rxPath === "string" && /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/i.test(rxPath)) {
+    try {
+      const { data } = await serviceDb().storage.from("prescriptions").createSignedUrl(rxPath, 3600);
+      rxPhotoUrl = data?.signedUrl ?? "";
+    } catch {}
+  }
 
   const st = order.status ?? "draft";
   const balance = Number(order.grand_total) - Number(order.paid_total);
-  const currentStepIdx = STEP_ORDER.indexOf(st);
-  const isCancelled = st === "cancelled";
+  const timelineEvents = (events ?? []) as OrderEvent[];
+  const steps = buildTimeline(st, timelineEvents, Boolean(order.needs_lab));
+  const terminal = isTerminalStatus(st);
   const isDelivered = st === "delivered";
+  // `supply_type` is a tax classification (intrastate/interstate), not the
+  // fulfilment mode. Checkout writes the real choice into notes.
+  const isDelivery = /\bdeliver to\b/i.test(order.notes ?? "");
 
   return (
     <PortalLayout activePath="/my/orders">
@@ -82,8 +85,8 @@ export default async function OrderDetailPage({ params }: { params: { id: string
             <h1 className="font-bold text-2xl">#{order.code}</h1>
             <p className="text-slate-300 text-sm mt-1">Placed on {dStr(order.created_at)}</p>
           </div>
-          <span className={`rounded-full border px-4 py-1.5 text-sm font-bold capitalize ${STATUS_COLOR[st]}`}>
-            {st.replace("_"," ")}
+          <span className={`rounded-full border px-4 py-1.5 text-sm font-bold ${STATUS_BADGE_SOFT[st] ?? "border-slate-200 bg-slate-50 text-slate-600"}`}>
+            {statusLabel(st)}
           </span>
         </div>
       </div>
@@ -91,68 +94,85 @@ export default async function OrderDetailPage({ params }: { params: { id: string
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         {/* Left: Status + Items */}
         <div className="space-y-5">
-          {/* Status stepper */}
-          {!isCancelled && (
-            <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-5">
-              <p className="font-bold text-navy-900 mb-5">Order Status</p>
-              <div className="relative">
-                {/* Connecting line */}
-                <div className="absolute left-3.5 top-3 bottom-3 w-px bg-slate-200"/>
-                <div className="space-y-5">
-                  {STATUS_STEPS.filter(s => STEP_ORDER.includes(s.key)).map((s, i) => {
-                    const stepIdx = STEP_ORDER.indexOf(s.key);
-                    const done = currentStepIdx >= stepIdx;
-                    const current = currentStepIdx === stepIdx;
-                    return (
-                      <div key={s.key} className="flex items-center gap-4 relative">
-                        <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 z-10 transition ${done ? "bg-navy-800 border-navy-800 text-white" : "bg-white border-slate-200 text-slate-300"}`}>
-                          {done ? <Check size={13}/> : <s.icon size={13}/>}
-                        </div>
-                        <div className="flex-1">
-                          <p className={`text-sm font-semibold ${done ? "text-navy-900" : "text-slate-400"}`}>{s.label}</p>
-                          {current && <p className="text-xs text-gold-600 font-medium">Current status</p>}
-                        </div>
-                        {current && <span className="h-2 w-2 rounded-full bg-gold-500 animate-pulse shrink-0"/>}
-                      </div>);
-                  })}
-                </div>
+          {/* Status stepper — driven by real sale_events, not assumed steps */}
+          <div id="order-timeline" className="scroll-mt-6 rounded-2xl bg-white border border-slate-100 shadow-sm p-5">
+            <p className="font-bold text-navy-900 mb-5">Order Status</p>
+            <div className="relative">
+              <div className="absolute left-3.5 top-3 bottom-3 w-px bg-slate-200"/>
+              <div className="space-y-5">
+                {steps.map((s) => {
+                  const Icon = STEP_ICONS[s.key] ?? Package;
+                  return (
+                    <div key={s.key} className="flex items-center gap-4 relative">
+                      <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 z-10 transition ${
+                        s.done ? "bg-navy-800 border-navy-800 text-white"
+                          : s.current ? "bg-navy-800 border-navy-800 text-white"
+                          : s.skipped ? "bg-slate-50 border-slate-200 text-slate-300"
+                          : "bg-white border-slate-200 text-slate-300"
+                      }`}>
+                        {s.done ? <Check size={13}/> : s.skipped ? <span className="text-[11px]">—</span> : <Icon size={13}/>}
+                      </div>
+                      <div className="flex-1">
+                        <p className={`text-sm font-semibold ${s.done || s.current ? "text-navy-900" : s.skipped ? "text-slate-300 line-through" : "text-slate-400"}`}>
+                          {s.label}
+                        </p>
+                        {s.current && <p className="text-xs text-gold-600 font-medium">Current status</p>}
+                        {s.skipped && <p className="text-xs text-slate-400">Not needed for this order</p>}
+                        {s.at && !s.current && !s.skipped && (
+                          <p className="text-[11px] text-slate-400 mt-0.5">{dStr(s.at)}</p>
+                        )}
+                      </div>
+                      {s.current && <span className="h-2 w-2 rounded-full bg-gold-500 animate-pulse shrink-0"/>}
+                    </div>
+                  );
+                })}
               </div>
-              {isDelivered && (
-                <div className="mt-4 rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-sm text-emerald-700">
-                  ✓ Your order has been delivered. We hope you love your new eyewear!
-                </div>)}
-              {order.needs_lab && !isDelivered && (
-                <div className="mt-4 rounded-xl bg-blue-50 border border-blue-100 p-3 text-sm text-blue-700">
-                  🔭 Your prescription lenses are being prepared at the lab. We'll notify you when ready.
-                </div>)}
-            </div>)}
+            </div>
+            {terminal && (
+              <div className="mt-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+                ✗ This order was {statusLabel(st).toLowerCase()}. If you paid online, your refund will be processed within 5–7 business days.
+              </div>)}
+            {isDelivered && (
+              <div className="mt-4 rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-sm text-emerald-700">
+                ✓ Your order has been delivered. We hope you love your new eyewear!
+              </div>)}
+            {order.needs_lab && !isDelivered && !terminal && (
+              <div className="mt-4 rounded-xl bg-blue-50 border border-blue-100 p-3 text-sm text-blue-700">
+                🔭 Your prescription lenses are being prepared at the lab. We'll notify you when ready.
+              </div>)}
+          </div>
 
           {/* Live status history (sale_events — updated by triggers in the ERP) */}
           <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-5">
             <p className="font-bold text-navy-900 mb-4">Status History</p>
-            {(!events || events.length === 0) ? (
+            {timelineEvents.length === 0 ? (
               <p className="text-sm text-slate-500">No status changes yet — updates appear here automatically as your order progresses.</p>
             ) : (
               <div className="relative">
                 <div className="absolute left-3.5 top-3 bottom-3 w-px bg-slate-200" />
                 <div className="space-y-4">
-                  {(events as any[]).map((e, i) => (
-                    <div key={i} className="flex items-start gap-4 relative">
-                      <div className="z-10 mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-slate-200 bg-white">
-                        <Clock size={13} className="text-slate-400" />
+                  {timelineEvents.map((e, i) => {
+                    const latest = i === timelineEvents.length - 1;
+                    return (
+                      <div key={e.id ?? `${e.at ?? "event"}-${i}`} className="flex items-start gap-4 relative">
+                        <div className={`z-10 mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 ${latest ? "border-navy-800 bg-navy-800" : "border-slate-200 bg-white"}`}>
+                          {latest ? <Check size={13} className="text-white"/> : <Clock size={13} className="text-slate-400"/>}
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-sm font-semibold text-navy-900">
+                            {e.to_status ? statusLabel(e.to_status) : "Updated"}
+                            {e.from_status && <span className="font-normal text-slate-400">{" "}from {statusLabel(e.from_status)}</span>}
+                          </p>
+                          {e.note && <p className="text-xs text-slate-500">{e.note}</p>}
+                          {e.at && (
+                            <p className="text-xs text-slate-400 mt-0.5">
+                              {new Date(e.at).toLocaleDateString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold text-navy-900">
-                          {e.to_status ? (STATUS_LABEL[e.to_status] ?? e.to_status.replace("_", " ")) : "Updated"}
-                          {e.from_status && <span className="font-normal text-slate-400">{" "}from {STATUS_LABEL[e.from_status] ?? e.from_status.replace("_", " ")}</span>}
-                        </p>
-                        {e.note && <p className="text-xs text-slate-500">{e.note}</p>}
-                        <p className="text-xs text-slate-400 mt-0.5">
-                          {new Date(e.at).toLocaleDateString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -192,6 +212,36 @@ export default async function OrderDetailPage({ params }: { params: { id: string
             </div>
           </div>
 
+          {/* Prescription evidence: a compressed hard-copy photo, or the
+              customer's recorded accuracy consent when no photo exists. */}
+          {((order as any).rx_snapshot && (rxPhotoUrl || (order as any).rx_consent)) && (
+            <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-5">
+              <p className="font-bold text-navy-900 mb-3">Prescription Record</p>
+              <div className="flex items-start gap-4">
+                {rxPhotoUrl ? (
+                  <>
+                    <a href={rxPhotoUrl} target="_blank" rel="noreferrer" className="shrink-0">
+                      <img src={rxPhotoUrl} alt="Prescription hard copy" className="h-20 w-20 rounded-xl border border-slate-200 bg-white object-cover" />
+                    </a>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-emerald-700">Hard copy attached</p>
+                      <p className="text-xs text-slate-500 mt-1">Your compressed prescription photo is saved with this order and visible to the store.</p>
+                      <a href={rxPhotoUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-navy-700 underline">View full photo</a>
+                    </div>
+                  </>
+                ) : (
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-amber-700">Accuracy consent recorded</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      You confirmed the prescription powers entered for this order were correct.
+                      {(order as any).rx_consent_at && ` Recorded ${dStr((order as any).rx_consent_at)}.`}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Payments */}
           {(order.payments as any[])?.length > 0 && (
             <div className="rounded-2xl bg-white border border-slate-100 shadow-sm p-5">
@@ -220,7 +270,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                 <MapPin size={15} className="text-gold-500 mt-0.5 shrink-0"/>
                 <div>
                   <p className="font-medium text-slate-700">Fulfilment</p>
-                  <p className="text-slate-500">{order.supply_type === "delivery" ? "Home Delivery" : "Store Pickup"}</p>
+                  <p className="text-slate-500">{isDelivery ? "Home Delivery" : "Store Pickup"}</p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
@@ -252,7 +302,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
               <Link href="/eyeglasses" className="flex items-center justify-center gap-2 rounded-xl border border-navy-800 px-4 py-3 text-sm font-semibold text-navy-800 hover:bg-navy-50 transition">
                 🔄 Buy Again
               </Link>)}
-            {balance > 0 && !isCancelled && (
+            {balance > 0 && !terminal && (
               <a href={waHref(site.whatsappNumber, `I need to pay the balance for order ${order.code}`)} target="_blank"
                 className="flex items-center justify-center gap-2 rounded-xl bg-gold-500 px-4 py-3 text-sm font-semibold text-white hover:bg-gold-600 transition">
                 Pay Balance {inr(balance)}

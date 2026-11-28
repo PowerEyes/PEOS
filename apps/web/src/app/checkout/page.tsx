@@ -16,6 +16,7 @@ import {
   Package,
 } from "lucide-react";
 import { useSite } from "@/lib/site-context";
+import { supabaseBrowser } from "@/lib/supabase/client";
 import { waHref } from "@/lib/wa";
 
 declare const Razorpay: any;
@@ -71,6 +72,8 @@ export default function CheckoutPage() {
     state: "",
     pincode: "",
   });
+  const [stateOptions, setStateOptions] = useState<string[]>(STATES);
+  const [loadedFromProfile, setLoadedFromProfile] = useState(false);
   const [payMethod, setPayMethod] = useState<"razorpay" | "cod">("razorpay");
   const [busy, setBusy] = useState(false);
   const [orderId, setOrderId] = useState("");
@@ -98,6 +101,65 @@ export default function CheckoutPage() {
     };
   }, []);
 
+  // Signed-in customers get their saved contact + address pre-filled. The
+  // customers row is scoped to the current store tenant (the same /api/tenant
+  // lookup the lens wizard uses) so a shared auth user cannot inherit details
+  // from a different org. The user can still edit every field afterwards.
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const sb = supabaseBrowser();
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user || !live) return;
+
+      let query = sb
+        .from("customers")
+        .select("full_name,phone,email,address_line1,city,state,pincode")
+        .eq("auth_user_id", user.id);
+
+      // /api/tenant is cheap and cached; on a multi-store host the auth user
+      // may have a customer row in more than one org, so scope explicitly.
+      try {
+        const res = await fetch("/api/tenant", { cache: "no-store" });
+        const orgId = res.ok ? ((await res.json())?.orgId as string | undefined) : undefined;
+        if (orgId) query = query.eq("org_id", orgId);
+      } catch {
+        // Fall back to the auth-user match (RLS still limits it to own rows).
+      }
+
+      const { data: customer } = await query.limit(1).maybeSingle();
+      if (!live) return;
+
+      // Even a brand-new login without a customers row still contributes its
+      // auth email / metadata name and phone, so checkout never starts blank
+      // for a signed-in shopper.
+      const saved = {
+        name: customer?.full_name || (user.user_metadata?.full_name as string) || "",
+        phone: customer?.phone || (user.user_metadata?.phone as string) || "",
+        email: customer?.email || user.email || "",
+        line1: customer?.address_line1 || "",
+        city: customer?.city || "",
+        state: customer?.state || "",
+        pincode: customer?.pincode || "",
+      };
+      if (!Object.values(saved).some(Boolean)) return;
+      setAddr((prev) => {
+        const next = { ...prev };
+        (Object.keys(saved) as (keyof typeof saved)[]).forEach((key) => {
+          if (!next[key] && saved[key]) next[key] = saved[key];
+        });
+        return next;
+      });
+      if (saved.state && !STATES.includes(saved.state)) {
+        setStateOptions((old) => (old.includes(saved.state) ? old : [...old, saved.state]));
+      }
+      setLoadedFromProfile(true);
+    })().catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
   // Exit guard: address started but payment not done → browser confirmation.
   // (Browsers display their own wording; returnValue carries ours.)
   useEffect(() => {
@@ -120,7 +182,7 @@ export default function CheckoutPage() {
     let alive = true;
     const load = async () => {
       try {
-        const phone = addr.phone.replace(/\D/g, "");
+        const phone = addr.phone.replace(/\D/g, "").slice(-10);
         const r = await fetch(
           `/api/track-order?code=${encodeURIComponent(orderId)}&phone=${encodeURIComponent(phone)}`,
         );
@@ -378,7 +440,10 @@ export default function CheckoutPage() {
           </div>
           <p className="mt-4 text-xs text-slate-400">
             Order without an account?{" "}
-            <Link href="/track-order" className="text-navy-700 underline">
+            <Link
+              href={`/track-order?code=${encodeURIComponent(orderId)}&phone=${encodeURIComponent(addr.phone.replace(/\D/g, "").slice(-10))}`}
+              className="text-navy-700 underline"
+            >
               Track it here →
             </Link>
           </p>
@@ -453,9 +518,16 @@ export default function CheckoutPage() {
             </div>
             {/* Customer details */}
             <div className="card p-4 sm:p-5">
-              <p className="font-semibold mb-4 text-sm sm:text-base">
-                Your details
-              </p>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-sm sm:text-base">
+                  Your details
+                </p>
+                {loadedFromProfile && (
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+                    Pre-filled from your account
+                  </span>
+                )}
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {[
                   ["Name *", "name", "text", "Full name"],
@@ -481,6 +553,12 @@ export default function CheckoutPage() {
                   </label>
                 ))}
               </div>
+              {delivery === "pickup" && (addr.line1 || addr.city) && (
+                <p className="mt-3 text-xs text-slate-500">
+                  Your saved delivery address is ready — choose Home Delivery
+                  above to use it.
+                </p>
+              )}
               {delivery === "delivery" && (
                 <div className="mt-4 space-y-3">
                   <p className="text-sm font-semibold text-slate-700">
@@ -510,7 +588,7 @@ export default function CheckoutPage() {
                       }
                       className="rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-navy-700"
                     >
-                      {STATES.map((s) => (
+                      {stateOptions.map((s) => (
                         <option key={s}>{s}</option>
                       ))}
                     </select>

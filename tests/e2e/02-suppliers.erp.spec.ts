@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { one, TOKEN } from "./helpers";
+import { one, TOKEN, gateMutatingE2E } from "./helpers";
 
 const NAME = `E2E Supplier ${TOKEN}`;
 const GSTIN = `33AABCE${String(Date.now() % 10000).padStart(4, "0")}K1Z9`;

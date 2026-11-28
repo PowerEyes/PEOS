@@ -1,6 +1,8 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import type { User } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { routeAllowed } from "@/lib/rbac";
+import { moduleFlagsFromRows, moduleForPath } from "@/lib/module-routes";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
@@ -20,20 +22,59 @@ export async function middleware(req: NextRequest) {
     cookies: { getAll: () => req.cookies.getAll(),
       setAll: (list: CookieToSet[]) => { list.forEach(({ name, value }) => req.cookies.set(name, value));
         res = NextResponse.next({ request: req }); list.forEach(({ name, value, options }) => res.cookies.set(name, value, options)); } } });
-  const { data: { user } } = await sb.auth.getUser();
   const onLogin = pth.startsWith("/login");
-  if (!user) return onLogin ? res : NextResponse.redirect(new URL("/login", req.url));
+  // Stale cookies (e.g. a deleted E2E user) or a transient auth fetch failure
+  // must resolve to anonymous instead of logging on every request. The local
+  // signOut clears the auth cookies through the setAll handler above.
+  let user: User | null = null;
+  try {
+    const { data, error } = await sb.auth.getUser();
+    if (!error) user = data.user;
+  } catch {
+    // Network failure during auth is treated as anonymous.
+  }
+  if (!user) {
+    try { await sb.auth.signOut({ scope: "local" }); } catch {}
+    for (const c of req.cookies.getAll()) {
+      if (/^sb-.*-auth-token$/.test(c.name)) {
+        res.cookies.set({ name: c.name, value: "", maxAge: 0, path: "/" });
+      }
+    }
+    return onLogin ? res : NextResponse.redirect(new URL("/login", req.url));
+  }
   // Deactivation / role changes take effect on the very next request (not at JWT expiry).
-  const { data: p } = await sb.from("profiles").select("role_key, is_approved, deactivated").eq("id", user.id).maybeSingle();
+  const { data: p } = await sb.from("profiles").select("role_key, org_id, is_approved, deactivated").eq("id", user.id).maybeSingle();
   const active = !!p && p.is_approved && !p.deactivated;
   if (onLogin) return NextResponse.redirect(new URL("/", req.url));
+
   const open = pth === "/" || pth.startsWith("/onboarding"); // the layout shows the pending / onboarding screens
   if (!active) return open ? res : NextResponse.redirect(new URL("/", req.url));
   const { data: perms } = await sb.rpc("my_permissions");
   // Platform Super Admin is a separate authorization scope; the /platform layout
   // enforces platform_users. Do not apply tenant RBAC route rules there.
   if (pth === "/platform" || pth.startsWith("/platform/")) return res;
+  // Phase 3 route gate. Settings/platform/auth/onboarding are exempt in
+  // moduleForPath so a disabled module can always be re-enabled. A missing
+  // org_settings table or row fails open; an explicit false closes the route.
+  const moduleKey = moduleForPath(pth);
+  if (moduleKey && p?.org_id) {
+    let moduleRows: Array<{ key: string; value: unknown }> = [];
+    try {
+      const { data } = await sb
+        .from("org_settings")
+        .select("key,value")
+        .eq("org_id", p.org_id)
+        .like("key", "module.%");
+      moduleRows = (data ?? []) as Array<{ key: string; value: unknown }>;
+    } catch {
+      moduleRows = [];
+    }
+    const flags = moduleFlagsFromRows(moduleRows);
+    if (flags[moduleKey] === false) {
+      return NextResponse.redirect(new URL(`/?module_disabled=${encodeURIComponent(moduleKey)}`, req.url));
+    }
+  }
   if (!routeAllowed(p!.role_key, pth, (perms as string[]) ?? [])) return NextResponse.redirect(new URL("/?denied=1", req.url));
   return res;
 }
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js).*)"] };

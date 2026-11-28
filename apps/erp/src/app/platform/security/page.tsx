@@ -1,25 +1,29 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { EnforcementCard } from "./enforcement-card";
 
+export const dynamic = "force-dynamic";
+
 export default async function PlatformSecurityPage() {
   const sb = supabaseServer();
-  const [{ data: modeRow }, { data: logs }] = await Promise.all([
+  const dayAgo = new Date(Date.now() - 864e5).toISOString();
+  const [{ data: modeRow }, { data: logs }, { count: failedCount }, { count: eventCount }, { data: actors }] = await Promise.all([
     sb.from("platform_settings").select("value").eq("key", "entitlement_enforcement").maybeSingle(),
-    sb.from("platform_audit_logs")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(50),
+    sb.from("platform_audit_logs").select("*").order("created_at", { ascending: false }).limit(50),
+    sb.from("platform_audit_logs").select("id", { count: "exact", head: true }).gte("created_at", dayAgo).ilike("action", "%failed%"),
+    sb.from("platform_audit_logs").select("id", { count: "exact", head: true }),
+    sb.from("platform_audit_logs").select("actor_id").gte("created_at", dayAgo).limit(1000),
   ]);
 
   const mode = typeof modeRow?.value === "string" ? modeRow.value : "log";
+  const activeActors = new Set((actors ?? []).map((a: any) => a.actor_id).filter(Boolean)).size;
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-navy-900">Platform Security</h1>
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card p-5"><p className="text-sm text-slate-500">Failed Logins (24h)</p><p className="text-3xl font-bold text-red-600">0</p></div>
-        <div className="card p-5"><p className="text-sm text-slate-500">Active Sessions</p><p className="text-3xl font-bold text-navy-900">0</p></div>
-        <div className="card p-5"><p className="text-sm text-slate-500">Security Events</p><p className="text-3xl font-bold text-amber-600">{logs?.length || 0}</p></div>
+        <div className="card p-5"><p className="text-sm text-slate-500">Failed events (24h)</p><p className="text-3xl font-bold text-red-600">{failedCount ?? 0}</p></div>
+        <div className="card p-5"><p className="text-sm text-slate-500">Active admins (24h)</p><p className="text-3xl font-bold text-navy-900">{activeActors}</p></div>
+        <div className="card p-5"><p className="text-sm text-slate-500">Security Events</p><p className="text-3xl font-bold text-amber-600">{eventCount ?? 0}</p></div>
       </div>
 
       <EnforcementCard mode={mode} />

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Search, Heart, ShoppingBag, User, Menu, X, ChevronDown, ChevronRight, Star, LogOut } from "lucide-react";
+import { Search, Heart, ShoppingBag, User, Menu, X, ChevronDown, ChevronRight, Star, LogOut, Wrench } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { PORTAL_NAV } from "@/lib/portal-nav";
@@ -35,6 +35,7 @@ const QUICK_LINKS: QuickLink[] = [
   { label:"Aviator Frames",   sub:"Eyeglasses → Aviator",           href:"/eyeglasses?shape=aviator", emoji:"✈️" },
   { label:"Book Eye Test",    sub:"Quick link → 20-min eye check",  href:"/eye-test",                 emoji:"📅" },
   { label:"Track Order",      sub:"Quick link → order status",      href:"/track-order",              emoji:"📦" },
+  { label:"Register a Repair", sub:"Quick link → repair ticket, no login needed", href:"/repair",     emoji:"🔧" },
 ];
 
 export function Header({ portal = false }: { portal?: boolean }) {
@@ -211,6 +212,11 @@ export function Header({ portal = false }: { portal?: boolean }) {
         {/* Right icons */}
         <div className="flex items-center gap-1 sm:gap-2">
           <Link href="/eye-test" className="hidden rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:border-navy-700 transition sm:flex items-center gap-1">👁 Book Eye Test</Link>
+          {!portal && (
+            <Link href="/repair" className="flex items-center gap-1 rounded-full border border-gold-400 bg-gold-50 px-2.5 py-1.5 text-xs font-semibold text-navy-900 transition hover:bg-gold-100 sm:px-3" aria-label="Register a repair without signing in">
+              <Wrench size={13}/><span className="hidden sm:inline">Register a Repair</span><span className="sm:hidden">Repair</span>
+            </Link>
+          )}
           <button onClick={() => { setSearchFocus(true); mobileSearchRef.current?.focus(); }} className="rounded-full p-2 hover:bg-slate-100 lg:hidden" aria-label="Search"><Search size={20}/></button>
           <Link href="/my" className="flex flex-col items-center rounded-full p-2 hover:bg-slate-100" aria-label="Account">
             <User size={20}/><span className="text-[9px] text-slate-500 hidden sm:block">Account</span>
@@ -320,6 +326,9 @@ export function Header({ portal = false }: { portal?: boolean }) {
               </div>
               <div className="border-t border-slate-100 p-4 space-y-2">
                 <Link href="/eye-test" onClick={()=>setMobileOpen(false)} className="flex items-center justify-center gap-2 rounded-xl bg-gold-500 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-gold-600 transition">👁 Book Eye Test</Link>
+                {!portal && (
+                  <Link href="/repair" onClick={()=>setMobileOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-gold-400 px-4 py-2.5 text-sm font-semibold text-navy-900 transition hover:bg-gold-50">🔧 Register a Repair (no login)</Link>
+                )}
                 <a href={waHref(whatsappNumber)} target="_blank" className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:border-slate-300 transition">💬 WhatsApp Us</a>
                 {!portal && <Link href="/track-order" onClick={()=>setMobileOpen(false)} className="block text-center text-xs text-slate-400 hover:underline py-1">Track an order without login</Link>}
               </div>

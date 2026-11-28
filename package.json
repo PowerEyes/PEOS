@@ -13,7 +13,11 @@
     "verify:migrations": "node scripts/verify-migrations.mjs",
     "test:e2e": "playwright test",
     "test:e2e:erp": "playwright test --project=erp",
-    "test:e2e:web": "playwright test --project=web"
+    "test:e2e:web": "playwright test --project=web",
+    "staging:migrate": "node scripts/run-staging-migrations.mjs",
+    "staging:repairs": "node scripts/run-staging-migrations.mjs --repairs",
+    "staging:backup-drill": "node scripts/staging/backup-restore-drill.mjs",
+    "staging:rollback-drill": "node scripts/staging/bad-migration-drill.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
