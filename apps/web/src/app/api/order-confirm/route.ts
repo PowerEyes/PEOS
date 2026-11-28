@@ -98,6 +98,19 @@ export async function POST(req: Request) {
     },
   });
   if (error) { console.error("place_sale error:", error.message); return NextResponse.json({ error: dbError(error.message) }, { status: 500 }); }
+  // place_sale stores the photo path on sales.rx_snapshot (the ERP order detail
+  // renders it), but the hard-copy consent lives in its own columns. Record it
+  // here so "photo uploaded" and "customer consent" are both auditable.
+  const rxEvidence = quote.rx_evidence ?? {};
+  if (rxEvidence.rx_consent === true && sale?.id) {
+    const { error: consentError } = await sb.from("sales").update({
+      rx_consent: true,
+      rx_consent_at: typeof rxEvidence.rx_consent_at === "string" && rxEvidence.rx_consent_at
+        ? rxEvidence.rx_consent_at
+        : new Date().toISOString(),
+    }).eq("id", sale.id);
+    if (consentError) console.error("Rx consent update failed:", consentError.message);
+  }
   if (paymentId) {
     const { error: pErr } = await sb.from("online_payments").upsert({ org_id: orgId, sale_id: sale.id, customer_id: customerId, razorpay_order_id, razorpay_payment_id: paymentId, razorpay_signature, amount: paidAmount, status: "paid" }, { onConflict: "razorpay_payment_id" });
     if (pErr) return NextResponse.json({ error: "Order was created; payment recording needs reconciliation." }, { status: 500 });

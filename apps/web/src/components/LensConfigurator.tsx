@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, Camera, FileText, Pencil, Sparkles, UploadCloud, Check, ScanLine, AlertCircle } from "lucide-react";
+import { X, Camera, FileText, Pencil, Sparkles, UploadCloud, Check, ScanLine, AlertCircle, ShieldCheck, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { inr } from "@/lib/types";
 import { useCart } from "@/lib/cart";
@@ -13,6 +13,7 @@ import {
   type LensUsage,
 } from "@/lib/lens-usage";
 import { needsPrescription, prescriptionIsComplete, toRxSnapshot } from "@/lib/prescription";
+import { compressRxPhoto, formatBytes, type RxPhotoMeta } from "@/lib/rx-photo";
 
 const STEPS = ["Usage", "Prescription", "Lens", "Add-Ons"] as const;
 type Step = (typeof STEPS)[number];
@@ -151,6 +152,13 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
   const [ocrError, setOcrError] = useState("");
   const [scanning, setScanning] = useState(false);
   const [ocrFlags, setOcrFlags] = useState<string[]>([]);
+  const [rxPhotoPath, setRxPhotoPath] = useState<string | null>(null);
+  const [rxPhotoPreview, setRxPhotoPreview] = useState("");
+  const [rxPhotoMeta, setRxPhotoMeta] = useState<RxPhotoMeta | null>(null);
+  const [rxPhotoError, setRxPhotoError] = useState("");
+  const [uploadingRx, setUploadingRx] = useState(false);
+  const [rxConsent, setRxConsent] = useState(false);
+  const [rxConsentAt, setRxConsentAt] = useState<string | null>(null);
   const [packages, setPackages] = useState<any[]>([]);
   const [options, setOptions] = useState<any[]>([]);
   const [catalogueReady, setCatalogueReady] = useState(false);
@@ -175,8 +183,18 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
     setRxMethod("");
     setRxValues({});
     setRxFile(null);
+    if (rxPreview) URL.revokeObjectURL(rxPreview);
     setRxPreview("");
+    if (rxPhotoPreview) URL.revokeObjectURL(rxPhotoPreview);
+    setRxPhotoPath(null);
+    setRxPhotoPreview("");
+    setRxPhotoMeta(null);
+    setRxPhotoError("");
+    setRxConsent(false);
+    setRxConsentAt(null);
     setOcrError("");
+    setScanning(false);
+    setOcrFlags([]);
     setSelPkg("");
     setSelIdx("");
     setSelAddons([]);
@@ -184,7 +202,7 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
     setCatalogueReady(false);
     setSavedRx(null);
     setSavedRxNote("");
-  }, [open]);
+  }, [open, rxPreview, rxPhotoPreview]);
 
   // The catalogue tables are read straight from the browser, so the tenant has
   // to be pinned in the query itself: `public_catalog` carries the storefront
@@ -282,11 +300,44 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
   }, [packages, selectedUsage?.default_design]);
   const visiblePackages = lensTab === "Recommended" ? preferredPackages : packages;
 
+  /** Compress any camera/gallery format to JPEG and store it in the private
+   *  prescriptions bucket. Independent of OCR so manual/saved-entry customers
+   *  can attach a hard copy too. */
+  async function onHardCopy(file: File | undefined) {
+    if (!file) return;
+    setRxPhotoError("");
+    setUploadingRx(true);
+    try {
+      const { blob, meta } = await compressRxPhoto(file);
+      const fd = new FormData();
+      fd.append("file", blob, "prescription.jpg");
+      const res = await fetch("/api/rx-photo", { method: "POST", body: fd });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Could not save that photo.");
+      if (rxPhotoPreview) URL.revokeObjectURL(rxPhotoPreview);
+      setRxPhotoPath(json.path as string);
+      setRxPhotoMeta(meta);
+      setRxPhotoPreview(URL.createObjectURL(blob));
+    } catch (err) {
+      setRxPhotoError(err instanceof Error ? err.message : "Could not save that photo. Try again.");
+    } finally {
+      setUploadingRx(false);
+    }
+  }
+
+  function removeHardCopy() {
+    if (rxPhotoPreview) URL.revokeObjectURL(rxPhotoPreview);
+    setRxPhotoPath(null);
+    setRxPhotoMeta(null);
+    setRxPhotoPreview("");
+    setRxPhotoError("");
+  }
+
   async function onFile(file: File | undefined) {
     if (!file) return;
     setOcrError("");
     if (!file.type.startsWith("image/")) {
-      setOcrError("Upload a JPG or PNG image. PDFs aren't supported by prescription scanning.");
+      setOcrError("Upload a photo (JPG, PNG, WebP, HEIC or AVIF). PDFs aren't supported.");
       return;
     }
     if (file.size > 8_000_000) {
@@ -294,8 +345,12 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
       return;
     }
     setRxFile(file);
+    if (rxPreview) URL.revokeObjectURL(rxPreview);
     setRxPreview(URL.createObjectURL(file));
     setRxMethod("upload");
+    // The same pick also becomes the hard copy on the order — OCR is only a
+    // convenience for filling the numbers, the stored JPEG is the evidence.
+    const stored = onHardCopy(file);
     setScanning(true);
     try {
       const fd = new FormData();
@@ -311,6 +366,7 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
     } finally {
       setScanning(false);
     }
+    await stored;
   }
 
   const pkg = packages.find((p) => p.id === selPkg);
@@ -322,18 +378,28 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
   const framePrice = Number(product?.selling_price ?? 0);
   const total = framePrice + lensTotal;
 
-  const rxComplete = !needsRx || Boolean(rxMethod && prescriptionIsComplete(selectedUsage, rxValues));
+  // A hard copy is evidence; when the customer doesn't have one they must
+  // explicitly confirm the powers they typed are correct. Either path lets the
+  // order proceed, never neither.
+  const rxEvidenceReady = !needsRx || Boolean(rxPhotoPath) || rxConsent;
+  const rxComplete = !needsRx || Boolean(
+    rxMethod && prescriptionIsComplete(selectedUsage, rxValues) && rxEvidenceReady && !uploadingRx,
+  );
   const canContinue = step === 0 ? Boolean(usage)
     : step === 1 ? rxComplete
     : step === 2 ? Boolean(pkg)
     : Boolean(pkg);
-  const nextHint = step === 1 && !rxComplete && selectedUsage?.requires_add
-    ? "Enter ADD power for both eyes to continue."
-    : step === 1 && !rxComplete
-      ? rxMethod ? "Complete the prescription for both eyes to continue." : "Choose how to add your prescription and complete both eyes."
-      : step === 2 && !pkg
-        ? "Loading lens packages…"
-        : "";
+  const nextHint = step === 1 && !rxComplete && uploadingRx
+    ? "Saving your prescription photo…"
+    : step === 1 && !rxComplete && needsRx && !rxEvidenceReady
+      ? "Attach a prescription photo or confirm your powers to continue."
+      : step === 1 && !rxComplete && selectedUsage?.requires_add
+        ? "Enter ADD power for both eyes to continue."
+        : step === 1 && !rxComplete
+          ? rxMethod ? "Complete the prescription for both eyes to continue." : "Choose how to add your prescription and complete both eyes."
+          : step === 2 && !pkg
+            ? "Loading lens packages…"
+            : "";
 
   function addToCart() {
     if (!pkg || !canContinue || !catalogueReady) return;
@@ -374,6 +440,10 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
       requires_add: addRequired,
       rx: rxForCart,
       rx_snapshot: rxForCart ? toRxSnapshot(rxForCart, selectedUsage) : null,
+      rx_photo_path: needsRx ? rxPhotoPath : null,
+      rx_photo_meta: needsRx ? rxPhotoMeta : null,
+      rx_consent: needsRx ? rxConsent : false,
+      rx_consent_at: needsRx && rxConsent ? rxConsentAt ?? new Date().toISOString() : null,
     };
     add(frameItem);
     add(lensItem);
@@ -435,7 +505,7 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
                 </button>
               )}
               {([
-                { key: "upload", icon: Camera, label: "Upload a photo", desc: "Upload a clear photo of your prescription." },
+                { key: "upload", icon: Camera, label: "Scan my prescription", desc: "Upload or shoot a photo — we'll read the powers from it." },
                 { key: "manual", icon: Pencil, label: "Fill it out myself", desc: "Enter your prescription details manually." },
               ] as const).map((m) => (
                 <button key={m.key} onClick={() => setRxMethod(m.key)} aria-pressed={rxMethod === m.key}
@@ -453,10 +523,10 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
                   className="relative grid min-h-40 cursor-pointer place-items-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 text-center">
                   {rxPreview
                     ? <img src={rxPreview} alt="Prescription preview" className="max-h-40 rounded-xl object-contain" />
-                    : <div><UploadCloud size={30} className="mx-auto mb-2 text-slate-400" /><p className="text-sm font-medium">Drag or click to upload</p><p className="mt-1 text-xs text-slate-400">JPG or PNG · Max 8 MB</p></div>}
+                    : <div><UploadCloud size={30} className="mx-auto mb-2 text-slate-400" /><p className="text-sm font-medium">Drag or click to upload</p><p className="mt-1 text-xs text-slate-400">JPG, PNG, WebP, HEIC, AVIF · Max 8 MB</p></div>}
                   {scanning && <div className="absolute inset-0 flex items-end justify-center rounded-2xl bg-black/10 pb-3"><div className="rounded-full bg-navy-900/90 px-3 py-1 text-xs text-white"><ScanLine size={12} className="mr-1 inline" />Reading values…</div></div>}
                 </div>
-                <input id="rx-file" type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+                <input id="rx-file" type="file" accept="image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
                 <button onClick={() => document.getElementById("rx-file-cam")?.click()} className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 py-3 text-sm font-medium hover:border-navy-700 transition"><Camera size={16} />Take a photo</button>
                 <input id="rx-file-cam" type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} />
               </div>
@@ -477,6 +547,70 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
             {(rxMethod === "manual" || rxMethod === "saved") && addRequired && !rxValues?.od?.add && (
               <p className="text-xs text-amber-700">ADD power is required for {selectedUsage?.label}.</p>
             )}
+
+            {/* Hard-copy evidence — required for every Rx order. Either a photo
+                is stored on the order, or the customer consents to the powers
+                they entered. See /api/rx-photo and sales.rx_consent. */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+              <div className="mb-2 flex items-start gap-2">
+                <Camera size={16} className="mt-0.5 shrink-0 text-navy-700" />
+                <div>
+                  <p className="text-sm font-semibold text-navy-900">Hard copy of your prescription</p>
+                  <p className="text-xs text-slate-500">
+                    Attach a photo if you have one. We detect the format and compress it for you.
+                  </p>
+                </div>
+              </div>
+
+              {rxPhotoPath && rxPhotoMeta ? (
+                <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                  <img src={rxPhotoPreview} alt="Attached prescription hard copy" className="h-16 w-16 shrink-0 rounded-lg border border-emerald-200 bg-white object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1 text-xs font-semibold text-emerald-800"><Check size={13} />Photo attached to your order</p>
+                    <p className="mt-0.5 text-[11px] text-emerald-700">
+                      {rxPhotoMeta.format} · {formatBytes(rxPhotoMeta.bytes)} → {formatBytes(rxPhotoMeta.compressedBytes)} compressed
+                    </p>
+                  </div>
+                  <button type="button" onClick={removeHardCopy} aria-label="Remove prescription photo" className="shrink-0 rounded-lg p-1.5 text-emerald-700 hover:bg-emerald-100"><Trash2 size={14} /></button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={() => document.getElementById("rx-hardcopy-file")?.click()} disabled={uploadingRx}
+                      className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 py-2.5 text-xs font-semibold text-navy-800 hover:border-navy-700 disabled:opacity-50">
+                      <UploadCloud size={14} />Choose photo
+                    </button>
+                    <button type="button" onClick={() => document.getElementById("rx-hardcopy-cam")?.click()} disabled={uploadingRx}
+                      className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 py-2.5 text-xs font-semibold text-navy-800 hover:border-navy-700 disabled:opacity-50">
+                      <Camera size={14} />Open camera
+                    </button>
+                  </div>
+                  <input id="rx-hardcopy-file" type="file" accept="image/*" hidden onChange={(e) => onHardCopy(e.target.files?.[0])} />
+                  <input id="rx-hardcopy-cam" type="file" accept="image/*" capture="environment" hidden onChange={(e) => onHardCopy(e.target.files?.[0])} />
+                  <p className="text-[11px] text-slate-400">
+                    JPG, PNG, WebP, HEIC, AVIF and other camera formats are accepted. Each photo is resized and saved as a compressed JPEG in our secure storage. Max 8 MB.
+                  </p>
+                  {uploadingRx && <p className="flex items-center gap-1.5 text-xs text-blue-700"><ScanLine size={13} className="animate-pulse" />Detecting format and compressing your photo…</p>}
+                </div>
+              )}
+              {rxPhotoError && <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-rose-50 p-2 text-[11px] text-rose-700"><AlertCircle size={13} className="mt-0.5 shrink-0" />{rxPhotoError}</p>}
+
+              {!rxPhotoPath && (
+                <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-navy-800"
+                    checked={rxConsent}
+                    onChange={(e) => { setRxConsent(e.target.checked); setRxConsentAt(e.target.checked ? new Date().toISOString() : null); }} />
+                  <span className="text-[11px] leading-relaxed text-amber-900">
+                    <b className="block text-xs">I don't have a hard copy to upload.</b>
+                    I confirm the prescription powers I entered above are correct and authorise the store to prepare my lenses using them. This consent will be recorded with my order.
+                  </span>
+                </label>
+              )}
+              {rxPhotoPath && rxConsent && (
+                <p className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-700"><ShieldCheck size={13} />Accuracy confirmation also recorded.</p>
+              )}
+            </div>
+
             <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
               Have prism values? Enter them manually from your prescription if noted. Single Vision does not need ADD power.
             </p>

@@ -89,6 +89,9 @@ The configurator (`apps/web/src/components/LensConfigurator.tsx`) prefetches usa
 
 `place_sale` accepts a service-supplied org for storefront calls, writes the Rx snapshot to the sale, creates ADD-aware lab orders, and records coupon use once per idempotency key.
 
+### Prescription hard copy or accuracy consent
+The Prescription step still accepts a saved prescription, OCR of a photo, or manual entry. In addition, every Rx order must now carry evidence: either a photo of the paper prescription or the customer's explicit confirmation that the powers they entered are correct. Photo files are detected by magic bytes in the browser (`rx-photo.ts`), resized and re-encoded as a compressed JPEG, then stored by `/api/rx-photo` at `<org_id>/<uuid>.jpg` in the private `prescriptions` bucket. The path is saved on `sales.rx_snapshot.image_path`; the consent path writes `sales.rx_consent` / `rx_consent_at`. Both the ERP order detail and the customer's `/my/orders/[id]` page render a signed thumbnail or the recorded consent, so staff and the customer see the same evidence.
+
 ### Product filters
 All-products filters moved from a top toolbar to a sticky desktop sidebar (`ProductFilters.tsx` + `CatalogListing.tsx`). Mobile/tablet keeps the existing bottom sheet, sort control, active-filter chips and "show results" button.
 

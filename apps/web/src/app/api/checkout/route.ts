@@ -114,6 +114,54 @@ export async function POST(req: Request) {
       subtotal += unit * line.qty;
     }
 
+    // Hard-copy photo OR an explicit accuracy consent must travel with every
+    // prescription order. The wizard enforces this in the UI; re-check it here
+    // so an edited localStorage cart cannot bypass it.
+    const rxLine = lines.find((line) => line.kind === "lens" && line.requires_rx);
+    const meta = rxLine?.rx_photo_meta;
+    const rxEvidence = {
+      rx_photo_path: rxLine?.rx_photo_path ?? null,
+      rx_photo_meta: meta && typeof meta === "object" ? {
+        format: clean(meta.format, 20),
+        bytes: Number(meta.bytes) || 0,
+        compressedBytes: Number(meta.compressedBytes) || 0,
+        width: Number(meta.width) || 0,
+        height: Number(meta.height) || 0,
+      } : null,
+      rx_consent: Boolean(rxLine?.rx_consent),
+      rx_consent_at: /^\d{4}-\d{2}-\d{2}T/.test(clean(rxLine?.rx_consent_at, 40))
+        ? clean(rxLine?.rx_consent_at, 40)
+        : new Date().toISOString(),
+    };
+    if (prescriptionRequired && !rxEvidence.rx_photo_path && !rxEvidence.rx_consent) {
+      return NextResponse.json({
+        error: "Upload a photo of your prescription or confirm that the powers you entered are correct.",
+      }, { status: 400 });
+    }
+    if (rxEvidence.rx_photo_path) {
+      const photoPath = clean(rxEvidence.rx_photo_path, 120);
+      const parts = photoPath.split("/");
+      if (parts.length !== 2 || parts[0] !== orgId || !parts[1].endsWith(".jpg") || !UUID.test(parts[1].slice(0, -4))) {
+        return NextResponse.json({ error: "The prescription photo is invalid. Please upload it again." }, { status: 400 });
+      }
+      const { data: objects } = await serviceDb().storage
+        .from("prescriptions")
+        .list(parts[0], { search: parts[1], limit: 1 });
+      if (!objects?.some((o) => o.name === parts[1])) {
+        return NextResponse.json({ error: "The prescription photo could not be found. Please upload it again." }, { status: 400 });
+      }
+      rxEvidence.rx_photo_path = photoPath;
+    }
+    if (prescriptionSnapshot) {
+      prescriptionSnapshot = {
+        ...prescriptionSnapshot,
+        image_path: rxEvidence.rx_photo_path,
+        source: rxEvidence.rx_photo_path ? "external" : "manual",
+        rx_consent: rxEvidence.rx_consent,
+        rx_consent_at: rxEvidence.rx_consent_at,
+      };
+    }
+
     if (subtotal <= 0 || subtotal > 500000) {
       return NextResponse.json({ error: "The cart total is outside the supported range." }, { status: 400 });
     }
@@ -213,6 +261,7 @@ export async function POST(req: Request) {
       discount_capped: discountCapped,
       prescription_required: prescriptionRequired,
       prescription_snapshot: prescriptionSnapshot,
+      rx_evidence: rxEvidence,
       delivery_fee: deliveryFee,
       delivery: body.delivery === "delivery" ? "delivery" : "pickup",
       branch_id: branch.id,

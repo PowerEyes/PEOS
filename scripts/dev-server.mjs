@@ -23,8 +23,12 @@ http
     // Next.js logs req.url on every dev request. Move the single-use recovery
     // code into a header before Next sees it so it never reaches terminal logs.
     const target = req.url || "/";
+    const pathname = target.split("?", 2)[0];
     const question = target.indexOf("?");
-    if (question !== -1) {
+    // Only the password-reset callback uses a query param literally named
+    // `code`. Stripping it globally broke /api/track-order?code=ORD-..., which
+    // is why the order timeline never loaded in local development.
+    if (question !== -1 && pathname === "/auth/reset") {
       const search = new URLSearchParams(target.slice(question + 1));
       const code = search.get("code");
       if (code) {

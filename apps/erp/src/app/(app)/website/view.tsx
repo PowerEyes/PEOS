@@ -13,16 +13,9 @@ import { ImageField } from "@/components/ImageField";
 import { BulkUploadModal } from "@/components/BulkUploadModal";
 
 const TABS = ["Homepage","Sections","Products","Choose Lens","Reviews","Analytics"] as const;
-// Choose-lens usage cards. Normally DB-driven (website_lens_usage); this is the
-// same built-in set the storefront falls back to before the migration is applied.
-const LENS_USAGE_FALLBACK = [
-  { code:"recommend",   label:"Not sure? We'll recommend one", description:"Enter your Rx and we'll match it.",                              icon:"✨", requires_rx:true,  requires_add:false, default_design:null,             ai:true,  display_order:1 },
-  { code:"single",      label:"Single Vision",                  description:"Corrects for one distance (near or far). No ADD power needed.",  icon:"👓", requires_rx:true,  requires_add:false, default_design:"single_vision", ai:false, display_order:2 },
-  { code:"progressive", label:"Progressives (No Line)",         description:"Seamless vision across all distances. ADD power required.",     icon:"🔭", requires_rx:true,  requires_add:true,  default_design:"progressive",   ai:false, display_order:3 },
-  { code:"reading",     label:"Readers",                        description:"Near vision for close-up tasks. ADD power required.",            icon:"📖", requires_rx:true,  requires_add:true,  default_design:"reading",       ai:false, display_order:4 },
-  { code:"bifocal",     label:"Bifocal (Visible Line)",         description:"Near and distance with a visible line. ADD power required.",   icon:"◑", requires_rx:true,  requires_add:true,  default_design:"bifocal",       ai:false, display_order:5 },
-  { code:"non_rx",      label:"Non-prescription",               description:"Style and protection. No prescription needed.",                icon:"🕶️", requires_rx:false, requires_add:false, default_design:"non_prescription", ai:false, display_order:6 },
-];
+// Blank form defaults for a new lens choice. Every card displayed on this
+// screen is read from website_lens_usage — there is no built-in card data.
+const BLANK_USAGE = { code:"", label:"", description:"", icon:"👓", requires_rx:true, requires_add:false, default_design:null, ai:false, display_order:1, is_active:true };
 // Fallback only — used if website_sections is empty (a fresh env that hasn't run
 // 0023). Normally the list is DB-driven so order/visibility is editable in the
 // ERP instead of requiring a redeploy.
@@ -131,15 +124,13 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
   useEffect(() => { if (editSec) setSf({ ...editSec, title: editSec.title??"", subtitle: editSec.subtitle??"", image_path: editSec.image_path??null, image_alt: editSec.image_alt??"", bg_color: editSec.bg_color??"", cta_label: editSec.cta_label??"", cta_link: editSec.cta_link??"" }); }, [editSec?.id]);
   const sb = supabaseBrowser;
 
-  // Choose-lens usage cards. Without DB rows we show the built-in storefront
-  // fallback read-only; once the migration is applied the table is the source
-  // of truth and every card is editable here.
-  const [usageRows, setUsageRows] = useState<any[]>(lensUsage.length ? lensUsage : LENS_USAGE_FALLBACK);
-  const usageDbBacked = lensUsage.length > 0;
+  // Choose-lens usage cards come only from website_lens_usage. An empty table
+  // is shown as an empty state — never as made-up rows.
+  const [usageRows, setUsageRows] = useState<any[]>(lensUsage);
   const [editUsage, setEditUsage] = useState<any>(null);
   const [usageOpen, setUsageOpen] = useState(false);
-  const [uf, setUf] = useState<any>({ ...LENS_USAGE_FALLBACK[0], code: "", is_active: true });
-  useEffect(() => { if (lensUsage.length) setUsageRows(lensUsage); }, [lensUsage]);
+  const [uf, setUf] = useState<any>({ ...BLANK_USAGE });
+  useEffect(() => { setUsageRows(lensUsage); }, [lensUsage]);
 
   const byKey = useMemo(() => new Map(sections.map((s: any) => [s.key, s])), [sections]);
   // Registry keys in display order, then any section a content row references
@@ -322,15 +313,6 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
     if (err) return toast(dbError(err.error!.message), "err");
     router.refresh();
   }
-  async function seedUsage() {
-    setBusy(true);
-    const rows = LENS_USAGE_FALLBACK.map((u: any) => ({ ...u, is_active: true, default_design: u.default_design || null }));
-    const { error } = await sb().from("website_lens_usage").insert(rows);
-    setBusy(false);
-    if (error) return toast(dbError(error.message), "err");
-    toast("Built-in lens choices added"); router.refresh();
-  }
-
   const ContentForm = (<div className="space-y-3">
     <div className="grid gap-3 sm:grid-cols-2">
       <L t="Section"><select className="field" value={f.section} onChange={e=>setF({...f,section:e.target.value})}>{sectionKeys.map(s=><option key={s}>{s}</option>)}</select></L>
@@ -533,14 +515,10 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
       {tab==="Choose Lens"&&(<div className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-slate-500">Edit the cards shown in the storefront’s “choose lens” step. Order, labels and the ADD / prescription rules all come from here.</p>
-          {usageDbBacked
-            ? <button onClick={()=>openUsage()} className="btn btn-primary shrink-0"><Plus size={16}/>Add choice</button>
-            : <button onClick={seedUsage} disabled={busy} className="btn btn-primary shrink-0"><Plus size={16}/>{busy?"Saving…":"Seed defaults"}</button>}
+          <button onClick={()=>openUsage()} className="btn btn-primary shrink-0"><Plus size={16}/>Add choice</button>
         </div>
-        {!usageDbBacked && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-          Showing built-in defaults. Apply <code className="font-mono">20270102000000_storefront_checkout_compat.sql</code> to make these editable in the ERP.
-        </div>}
         <div className="card divide-y divide-slate-100 overflow-hidden">
+          {usageRows.length===0 && <div className="p-10 text-center text-sm text-slate-500">No lens choices yet. Add one to show it on the website.</div>}
           {usageRows.map((u:any,i:number)=>(
             <div key={u.id??u.code} className={`flex items-center gap-3 px-4 py-3 ${u.is_active===false?"opacity-60":""}`}>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-50 text-lg">{u.icon||"👓"}</span>
@@ -555,14 +533,14 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
                   {u.is_active===false&&<Pill tone="red">Hidden</Pill>}
                 </span>
               </span>
-              {usageDbBacked && <span className="flex shrink-0 items-center gap-1">
+              <span className="flex shrink-0 items-center gap-1">
                 <button title="Move up" disabled={i===0} onClick={()=>moveUsage(i,-1)} className="rounded-lg p-1.5 hover:bg-slate-100 disabled:opacity-30"><span className="text-sm leading-none">↑</span></button>
                 <button title="Move down" disabled={i===usageRows.length-1} onClick={()=>moveUsage(i,1)} className="rounded-lg p-1.5 hover:bg-slate-100 disabled:opacity-30"><span className="text-sm leading-none">↓</span></button>
                 <button title={u.is_active===false?"Show choice":"Hide choice"} onClick={()=>toggleUsage(u)} className="rounded-lg p-1.5 hover:bg-slate-100">
                   {u.is_active===false?<EyeOff size={14} className="text-slate-400"/>:<Eye size={14} className="text-emerald-600"/>}</button>
                 <button title="Edit choice" onClick={()=>openUsage(u)} className="rounded-lg p-1.5 hover:bg-slate-100"><Pencil size={14} className="text-slate-500"/></button>
                 <button title="Delete choice" onClick={()=>deleteUsage(u)} className="rounded-lg p-1.5 hover:bg-slate-100"><Trash2 size={14} className="text-rose-500"/></button>
-              </span>}
+              </span>
             </div>))}
         </div>
       </div>)}

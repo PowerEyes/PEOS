@@ -24,6 +24,25 @@ test("a combined frame+lens cart item becomes two valid quote lines", () => {
   assert.equal(lines[1].requires_add, true);
 });
 
+test("hard-copy photo and accuracy consent travel with the lens line", () => {
+  const photo = "00000000-0000-0000-0000-000000000001/11111111-1111-4111-8111-111111111111.jpg";
+  const at = "2026-11-28T10:00:00.000Z";
+  const { lines, error } = normalizeCartItems([{
+    lensPackageId: LENS, optionIds: [], qty: 1, usage: "single", requires_rx: true, rx,
+    rx_photo_path: photo, rx_photo_meta: { format: "HEIC", compressedBytes: 120000 },
+    rx_consent: true, rx_consent_at: at,
+  }]);
+  assert.equal(error, undefined);
+  assert.equal(lines[0].rx_photo_path, photo);
+  assert.equal(lines[0].rx_photo_meta.format, "HEIC");
+  assert.equal(lines[0].rx_consent, true);
+  assert.equal(lines[0].rx_consent_at, at);
+
+  const noEvidence = normalizeCartItems([{ lensPackageId: LENS, qty: 1, rx }]).lines[0];
+  assert.equal(noEvidence.rx_photo_path, null);
+  assert.equal(noEvidence.rx_consent, false);
+});
+
 test("invalid cart rows are rejected rather than silently priced", () => {
   assert.match(normalizeCartItems([{ qty: 1 }]).error, /invalid item/);
   assert.match(normalizeCartItems([{ productId: "nope", qty: 1 }]).error, /invalid item/);

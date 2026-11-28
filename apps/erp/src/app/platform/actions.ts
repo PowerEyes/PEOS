@@ -154,6 +154,22 @@ export async function setEntitlementEnforcement(mode: "log" | "enforce"): Promis
   };
 }
 
+export async function setMaintenanceMode(data: { enabled: boolean; message: string }): Promise<R> {
+  const a = await platformCtx(["super_admin"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const message = data.message.trim();
+  if (data.enabled && !message) return { error: "A maintenance message is required when maintenance mode is on." };
+  if (message.length > 500) return { error: "Message must be 500 characters or fewer." };
+  const { error } = await a.admin.from("platform_settings").upsert(
+    { key: "maintenance_mode", value: { enabled: data.enabled, message }, updated_at: new Date().toISOString(), updated_by: a.pu!.user_id },
+    { onConflict: "key" },
+  );
+  if (error) return { error: error.message };
+  await audit(a.admin, a.pu!, "maintenance.set", "platform_setting", "maintenance_mode", { enabled: data.enabled });
+  revalidatePath("/platform/maintenance");
+  return { ok: data.enabled ? "Maintenance mode enabled." : "Maintenance mode disabled." };
+}
+
 export async function publishAnnouncement(data: { title: string; body: string; target: "all" | "trialing" | "past_due" | "expired" }): Promise<R> {
   const a = await platformCtx(["super_admin", "support"]);
   if (a.error || !a.admin) return { error: a.error };

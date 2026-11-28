@@ -8,6 +8,13 @@
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export type RxEvidence = {
+  rx_photo_path: string | null;
+  rx_photo_meta: any | null;
+  rx_consent: boolean;
+  rx_consent_at: string | null;
+};
+
 export type NormalizedCartLine = {
   kind: "product" | "lens";
   productId?: string;
@@ -18,6 +25,10 @@ export type NormalizedCartLine = {
   requires_rx: boolean;
   requires_add: boolean;
   rx: any;
+  rx_photo_path: string | null;
+  rx_photo_meta: any | null;
+  rx_consent: boolean;
+  rx_consent_at: string | null;
 };
 
 const validUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
@@ -29,6 +40,22 @@ function codeOf(value: unknown): string | null {
     return typeof code === "string" && code ? code : null;
   }
   return null;
+}
+
+const EMPTY_EVIDENCE: RxEvidence = {
+  rx_photo_path: null,
+  rx_photo_meta: null,
+  rx_consent: false,
+  rx_consent_at: null,
+};
+
+function evidenceOf(item: any): RxEvidence {
+  return {
+    rx_photo_path: typeof item.rx_photo_path === "string" && item.rx_photo_path ? item.rx_photo_path : null,
+    rx_photo_meta: item.rx_photo_meta && typeof item.rx_photo_meta === "object" ? item.rx_photo_meta : null,
+    rx_consent: Boolean(item.rx_consent),
+    rx_consent_at: typeof item.rx_consent_at === "string" && item.rx_consent_at ? item.rx_consent_at : null,
+  };
 }
 
 export function normalizeCartItems(items: any[]): { lines: NormalizedCartLine[]; error?: string } {
@@ -54,6 +81,7 @@ export function normalizeCartItems(items: any[]): { lines: NormalizedCartLine[];
       ? ["progressive", "reading", "bifocal"].includes(usage ?? "")
       : Boolean(item.requires_add);
     const rx = item.rx ?? item.prescription ?? null;
+    const evidence = evidenceOf(item);
 
     // A frame-only / product card can carry optionIds in old carts. Product
     // lines never price options, so drop them instead of rejecting the cart.
@@ -61,6 +89,7 @@ export function normalizeCartItems(items: any[]): { lines: NormalizedCartLine[];
       lines.push({
         kind: "product", productId: item.productId, optionIds: [], qty,
         usage: null, requires_rx: false, requires_add: false, rx: null,
+        ...EMPTY_EVIDENCE,
       });
     }
 
@@ -73,7 +102,10 @@ export function normalizeCartItems(items: any[]): { lines: NormalizedCartLine[];
       if (optionIds.length > 20 || optionIds.some((id) => !validUuid(id)) || new Set(optionIds).size !== optionIds.length) {
         return { lines: [], error: "Your cart has an invalid lens option. Refresh and try again." };
       }
-      lines.push({ kind: "lens", lensPackageId: item.lensPackageId, optionIds, qty, usage, requires_rx: requiresRx, requires_add: requiresAdd, rx });
+      lines.push({
+        kind: "lens", lensPackageId: item.lensPackageId, optionIds, qty, usage,
+        requires_rx: requiresRx, requires_add: requiresAdd, rx, ...evidence,
+      });
     }
   }
 
