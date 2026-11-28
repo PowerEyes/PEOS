@@ -9,6 +9,7 @@ import { imgUrl, inr } from "@/lib/types";
 import { CartSkeleton } from "@/components/Skeletons";
 import { useToast } from "@poweros/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { useSite } from "@/lib/site-context";
 import { Minus, Plus, Trash2, Tag, ArrowRight, ShoppingBag, ChevronRight, Sparkles } from "lucide-react";
 
 const TRUST = ["100% Genuine Products","Easy Returns","Free Adjustments","Secure Payments"];
@@ -17,6 +18,7 @@ type CouponRow = { code:string; description:string|null; type:"percent"|"fixed";
 
 export default function CartPage() {
   const { state, remove, setQty, applyCoupon, subtotal, total, count, loaded } = useCart();
+  const { deliveryFee, freeShippingThreshold, currency, referralPoints, referralDiscount } = useSite();
   const toast = useToast();
   const [couponInput, setCouponInput] = useState(""); const [couponErr, setCouponErr] = useState(""); const [couponOk, setCouponOk] = useState("");
   const [offers, setOffers] = useState<CouponRow[]>([]);
@@ -52,6 +54,8 @@ export default function CartPage() {
   }, []);
 
   const earn = earnRate !== null && total > 0 ? Math.floor((total / 100) * earnRate) : null;
+  const money = (n: number) =>
+    currency === "INR" ? inr(n) : `${currency} ${Number(n || 0).toLocaleString("en-IN")}`;
 
   // A bag built before the lens catalogue was scoped to this storefront can
   // still hold a package/option id the checkout API refuses (409 "no longer
@@ -183,7 +187,7 @@ export default function CartPage() {
                 <div className="flex justify-between"><span className="text-slate-500">Subtotal ({count} {count===1?"item":"items"})</span><span>{inr(subtotal)}</span></div>
                 {state.discount > 0 && <div className="flex justify-between text-emerald-600"><span>Coupon ({state.coupon})</span><span>-{inr(state.discount)}</span></div>}
                 <div className="flex justify-between text-xs text-slate-400"><span>GST included in price</span><span>~{inr(Math.round(tax))}</span></div>
-                <div className="flex justify-between text-xs text-slate-400"><span>Shipping</span><span>Free pickup / ₹99 delivery</span></div>
+                <div className="flex justify-between text-xs text-slate-400"><span>Shipping</span><span>Free pickup / {money(deliveryFee)} delivery{freeShippingThreshold > 0 ? ` (free above ${money(freeShippingThreshold)})` : ""}</span></div>
                 <div className="flex justify-between font-bold text-lg pt-2 border-t border-slate-100"><span>Total</span><span className="text-navy-900">{inr(Math.round(total))}</span></div>
               </div>
               {/* Available offers — proactive, from the coupons table */}
@@ -209,11 +213,12 @@ export default function CartPage() {
                 {couponOk && <p className="text-xs text-emerald-600">✓ {couponOk}</p>}
               </div>
               {/* Loyalty points — balance + earn projection */}
-              {(balance !== null || earn !== null) && (
+              {(balance !== null || earn !== null || referralPoints > 0) && (
                 <div className="rounded-xl border border-violet-100 bg-gradient-to-r from-violet-50 to-fuchsia-50 p-3.5">
                   <p className="flex items-center gap-1.5 text-xs font-bold text-violet-900"><Sparkles size={13}/> Loyalty points</p>
                   {balance !== null && <p className="mt-1 text-xs text-slate-600">Current balance: <b className="text-violet-900">{balance}</b> points</p>}
                   {earn !== null && <p className="mt-1 text-xs font-semibold text-emerald-700">You&apos;ll earn +{earn} points from this order.</p>}
+                  {referralPoints > 0 && <p className="mt-1 text-xs text-slate-600">Refer a friend: earn <b className="text-violet-900">{referralPoints}</b> points — they get {money(referralDiscount)} off.</p>}
                 </div>)}
               <Link href="/checkout" className="btn-gold w-full py-4 text-base flex items-center justify-center gap-2">Proceed to Checkout <ArrowRight size={16}/></Link>
               <Link href="/eyeglasses" className="text-center block text-sm text-navy-700 underline">Continue shopping</Link>

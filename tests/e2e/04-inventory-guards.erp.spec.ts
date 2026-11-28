@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { one, rows, tryQuery } from "./helpers";
+import { one, rows, tryQuery, gateMutatingE2E } from "./helpers";
 
 const PROBE_MODEL = "E2E duplicate SKU probe";
+
+gateMutatingE2E();
 
 test.describe("inventory uniqueness guards", () => {
   test.beforeAll(async () => {

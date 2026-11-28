@@ -101,6 +101,8 @@ jobs:
       E2E_DISPOSABLE_DB_HOSTS: ${{ vars.E2E_DISPOSABLE_DB_HOSTS }}
       E2E_FORBIDDEN_DB_HOSTS: ${{ vars.E2E_FORBIDDEN_DB_HOSTS }}
       E2E_DB_ENVIRONMENT: ${{ vars.E2E_DB_ENVIRONMENT }}
+      PRODUCTION_DB_HOST: ${{ vars.PRODUCTION_DB_HOST }}
+      LIVE_DEV_DB_HOST: ${{ vars.LIVE_DEV_DB_HOST }}
     steps:
       - uses: actions/checkout@v4
 
@@ -113,6 +115,10 @@ jobs:
           const hosts = (value) => (value || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
           const allowedHosts = hosts(process.env.E2E_DISPOSABLE_DB_HOSTS);
           const forbiddenHosts = hosts(process.env.E2E_FORBIDDEN_DB_HOSTS);
+          for (const value of [process.env.PRODUCTION_DB_HOST, process.env.LIVE_DEV_DB_HOST]) {
+            const host = (value || "").trim().toLowerCase();
+            if (host) forbiddenHosts.push(host);
+          }
           const envLabel = (process.env.E2E_DB_ENVIRONMENT || "").toLowerCase();
           let disposable = false;
           try {
@@ -178,6 +184,8 @@ jobs:
       E2E_DISPOSABLE_DB_HOSTS: ${{ vars.E2E_DISPOSABLE_DB_HOSTS }}
       E2E_FORBIDDEN_DB_HOSTS: ${{ vars.E2E_FORBIDDEN_DB_HOSTS }}
       E2E_DB_ENVIRONMENT: ${{ vars.E2E_DB_ENVIRONMENT }}
+      PRODUCTION_DB_HOST: ${{ vars.PRODUCTION_DB_HOST }}
+      LIVE_DEV_DB_HOST: ${{ vars.LIVE_DEV_DB_HOST }}
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.E2E_SUPABASE_URL }}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.E2E_SUPABASE_ANON_KEY }}
       ERP_EMAIL: ${{ secrets.E2E_ERP_EMAIL }}
@@ -203,6 +211,10 @@ jobs:
           const hosts = (value) => (value || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
           const allowedHosts = hosts(process.env.E2E_DISPOSABLE_DB_HOSTS);
           const forbiddenHosts = hosts(process.env.E2E_FORBIDDEN_DB_HOSTS);
+          for (const value of [process.env.PRODUCTION_DB_HOST, process.env.LIVE_DEV_DB_HOST]) {
+            const host = (value || "").trim().toLowerCase();
+            if (host) forbiddenHosts.push(host);
+          }
           const envLabel = (process.env.E2E_DB_ENVIRONMENT || "").toLowerCase();
           let disposable = false;
           try {

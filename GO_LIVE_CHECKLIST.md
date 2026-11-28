@@ -1,6 +1,12 @@
 # Go-live checklist (must be done by a person, in order)
 
-1. `pnpm install && pnpm build` for both apps — **the code has never been compiled here** (no network). Fix any type errors first.
+**Current verdict: NO-GO / NOT PRODUCTION-READY.** Completing these steps is
+required; none of them has been signed off as a release gate.
+
+1. `pnpm install && pnpm build` in CI/Linux for both apps — a `build` job now
+   exists in `.github/workflows/ci.yml`, but there is no green merged-commit
+   evidence yet. Local Windows scoped `next build` for both apps passed; the
+   aggregate turbo build can still hit `spawn UNKNOWN`. Fix any type errors first.
 2. Run all migrations on a Supabase **staging** project, then `node scripts/verify-migrations.mjs`.
 3. Set every variable in `.env.example` in Vercel (both apps). Rotate any key that has ever been in a zip/chat.
 4. Razorpay: test-mode order → pay → webhook → sale created; then a wrong-amount attempt must be refused.

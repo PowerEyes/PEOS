@@ -285,7 +285,7 @@ export async function POST(req: Request) {
     if (qe || !saved) throw new Error("Could not save the secure checkout quote.");
 
     if (body.payMethod === "cash") {
-      return NextResponse.json({ quoteId: saved.id, amount: amountMinor, currency: "INR" });
+      return NextResponse.json({ quoteId: saved.id, amount: amountMinor, currency: storefront.currency });
     }
 
     const key = process.env.RAZORPAY_KEY_ID, secret = process.env.RAZORPAY_KEY_SECRET;
@@ -298,7 +298,7 @@ export async function POST(req: Request) {
       method: "POST",
       signal: AbortSignal.timeout(15000),
       headers: { Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: amountMinor, currency: "INR", notes, payment_capture: 1 }),
+      body: JSON.stringify({ amount: amountMinor, currency: storefront.currency, notes, payment_capture: 1 }),
     });
     const result = await response.json().catch(() => null);
     if (!response.ok || !result?.id || Number(result.amount) !== amountMinor) {

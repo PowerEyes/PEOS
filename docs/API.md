@@ -135,7 +135,7 @@ ERP routes are server actions (not REST). They are invoked via Next.js server ac
 | Customers | `customers/actions.ts` | CRUD customers, vision profiles |
 | Finance | `finance/actions.ts` | GST ledger, credit notes, period close |
 | Prescriptions | `prescriptions/actions.ts` | CRUD prescriptions, OCR confirm, owner/admin/optometrist review via `set_prescription_review` |
-| Settings | `settings-actions.ts` | Catalog-backed business profile, GST, branch management and modules; per-key `write_role`/`write_permission` authority |
+| Settings | `settings-actions.ts` | Legacy/dual-write settings surface. Catalog-backed keys and per-key `write_role`/`write_permission` SQL are supplied but **unapplied/unverified**, so they are not authoritative at runtime. |
 | CRM | `crm/actions.ts` | Leads, follow-ups, reminders |
 | Staff | `staff/actions.ts` | Staff management, branch access |
 
@@ -147,10 +147,12 @@ ERP routes are server actions (not REST). They are invoked via Next.js server ac
   `optometrist`, `sales_executive`, `cashier`, `inventory_manager`,
   `lab_technician`, `accountant` and `receptionist`. There is no literal
   `manager` role; the settings catalog's `write_role = 'manager'` maps to
-  `branch_manager`. RLS, branch guards and per-key settings authority are
-  enforced at the DB level. Owner/admin may change settings except keys marked
-  `write_role = 'owner'`; a cashier's `credit_notes.issue` grant is overridden
-  by the owner/admin-only credit-note write trigger.
+  `branch_manager`. The settings catalog defines `write_role` / `write_permission`
+  rules, but those rules are supplied in an **unapplied** migration and must not
+  be treated as enforced runtime authority. RLS and branch guards exist in the
+  applied schema; verify the effective settings catalog after staging apply
+  before relying on owner/admin/owner-only key behaviour. Role fixtures and
+  cross-tenant IDOR probes are still outstanding.
 
 ## Error Format
 
@@ -168,12 +170,23 @@ All API errors follow this shape:
 
 ## Rate Limiting
 
-API routes are rate-limited via Supabase edge functions. Default: 100 requests/minute per IP.
+Several web/ERP routes (checkout, coupon, OCR, log-error, leads, reviews and
+others) use a DB-backed fixed-window limiter: the server calls the
+`rate_limit_hit` RPC with a route-specific key and limit, keyed by client IP.
+There is **no** global 100-requests/minute edge-function limit. Limits vary by
+route, and the storefront limiter fails open (errors are logged) rather than
+blocking traffic when the limiter itself is unavailable. Cross-instance
+enforcement depends on the applied `rate_limit_hit` function; verify it in
+staging before treating the limits as production controls.
 
 ## Webhooks
 
 ### Incoming
-- `POST /api/webhooks/payment` — Payment gateway callback (Razorpay/Stripe)
+- `POST /api/razorpay-webhook` — Razorpay payment callback in `apps/web`. The
+  raw body is verified with an HMAC-SHA256 `x-razorpay-signature` using
+  `RAZORPAY_WEBHOOK_SECRET` (falls back to `RAZORPAY_KEY_SECRET`); unsigned or
+  unverifiable events are rejected with `400`. There is no generic
+  `/api/webhooks/payment` or Stripe route in this repository.
 
 ### Outgoing
 - WhatsApp notifications via template messages (see `docs/whatsapp-templates.md`)

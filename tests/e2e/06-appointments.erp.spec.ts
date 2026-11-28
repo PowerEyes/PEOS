@@ -1,9 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { one, rows, TOKEN, BRANCH } from "./helpers";
+import { one, rows, TOKEN, BRANCH, gateMutatingE2E } from "./helpers";
 
 const marker = `E2E_APPT_${TOKEN}`;
+// Keep the original skip (it must not be weakened); the shared gate additionally
+// refuses prod/live database URLs.
 test.skip(process.env.RUN_MUTATING_E2E !== "1" || !process.env.E2E_DATABASE_URL,
   "Requires RUN_MUTATING_E2E=1 and an explicitly configured disposable E2E_DATABASE_URL.");
+gateMutatingE2E();
 
 test("appointments load, book, edit, and save an examination", async ({ page }) => {
   const customer = await one<{id:string;full_name:string}>("select id,full_name from customers where org_id=$1 order by full_name limit 1", ["00000000-0000-0000-0000-000000000001"]);

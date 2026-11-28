@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { one, rows, num, scalar, until, ORG_ID, BRANCH } from "./helpers";
+import { one, rows, num, scalar, until, ORG_ID, BRANCH, gateMutatingE2E } from "./helpers";
 
 /** Every product card links to /product/<id>; dedup because power-eligible cards link twice. */
 async function cardHrefs(page: Page): Promise<string[]> {
@@ -199,6 +199,8 @@ test.describe("storefront", () => {
   });
 
   test("in-stock products are purchasable, zero-stock products read out of stock", async ({ page }) => {
+    // This test writes stock_movements; gate it like the ERP mutating specs.
+    gateMutatingE2E();
     // Three stock flips, each waiting on a listing re-render.
     test.setTimeout(720_000);
     const product = await one<{ id: string; model: string }>(

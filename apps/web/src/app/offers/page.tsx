@@ -34,6 +34,10 @@ export default async function OffersPage() {
   ]);
   const offers  = offersRes.data  ?? [];
   const coupons = couponsRes.data ?? [];
+  const money = (n: unknown) => {
+    const value = Number(n ?? 0).toLocaleString("en-IN");
+    return site.currency === "INR" ? `₹${value}` : `${site.currency} ${value}`;
+  };
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -111,8 +115,8 @@ export default async function OffersPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-navy-900">
-                      {c.type==="percent" ? `${c.value}% off` : `₹${c.value} off`}
-                      {c.min_order > 0 && <span className="text-xs text-slate-400 ml-1">above ₹{Number(c.min_order).toLocaleString("en-IN")}</span>}
+                      {c.type==="percent" ? `${c.value}% off` : `${money(c.value)} off`}
+                      {c.min_order > 0 && <span className="text-xs text-slate-400 ml-1">above {money(c.min_order)}</span>}
                     </p>
                     {c.description && <p className="text-xs text-slate-500 mt-0.5">{c.description}</p>}
                     {c.valid_until && <p className="text-[11px] text-slate-400 mt-0.5">Valid until {new Date(c.valid_until).toLocaleDateString("en-IN",{dateStyle:"medium"})}</p>}
@@ -130,7 +134,7 @@ export default async function OffersPage() {
               { e:"👁️", t:"Free Eye Test",        d:"Comprehensive eye test free at our stores. No appointment needed.", href:"/eye-test", cta:"Book Now" },
               { e:"🔧", t:"Free Adjustments",     d:"Free frame adjustments and nose pad replacements for life on all frames purchased from us.", href:"/store-locator", cta:"Visit Store" },
               { e:"🛡️", t:"1-Year Warranty",      d:"Manufacturing warranty on all frames. Free replacement for defective products within 12 months.", href:"/returns", cta:"Learn More" },
-              { e:"🚚", t:"Free Shipping",        d:"Free home delivery on all orders above ₹999 across India.", href:"/eyeglasses", cta:"Shop Now" },
+              { e:"🚚", t:"Free Shipping",        d:`Free home delivery on all orders above ${money(site.freeShippingThreshold)} across India.`, href:"/eyeglasses", cta:"Shop Now" },
               { e:"🔄", t:"Easy 7-Day Returns",   d:"Return unworn frames within 7 days with original bill. Full refund, no questions asked.", href:"/returns", cta:"Learn More" },
               { e:"👶", t:"Free Kids Eye Test",   d:"Specialised eye tests for children below 16 — completely free, with or without a purchase.", href:"/eye-test", cta:"Book Now" },
             ].map(item=>(

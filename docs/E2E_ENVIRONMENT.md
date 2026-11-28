@@ -20,9 +20,39 @@ Set these before running `pnpm exec playwright test`:
   stock, totals and catalogue rows from it. Never point mutating specs at
   production data.
 - `DATABASE_URL`: used as a fallback by read-only helpers when
-  `E2E_DATABASE_URL` is absent.
+  `E2E_DATABASE_URL` is absent. It is **not** accepted by the mutating gate.
 - `ERP_URL`, `WEB_URL`, `PLATFORM_URL`, `WEBSITE_URL`: override when the apps run
   on non-default ports or on a remote host.
+
+## Mutating E2E gate
+
+Every spec/test that creates, changes or deletes rows now calls the shared gate
+in `tests/e2e/helpers.ts`: suppliers, purchase orders, inventory guards,
+appointments and the storefront stock-flip probe. It skips unless
+**both** `RUN_MUTATING_E2E=1` and a disposable `E2E_DATABASE_URL` are present.
+The URL is accepted only when its host is loopback, named
+`e2e`/`test`/`staging`/`disposable`/`scratch`, or explicitly listed in
+`E2E_DISPOSABLE_DB_HOSTS`; `prod`/`live` hosts are refused. CI and the manual
+`staging-e2e.yml` workflow apply the same safety check and never inject a live
+service-role key. This gate was added but has not been executed as a release
+gate, so the verdict remains **NO-GO**.
+
+CI/opt-in configuration (names only — never commit values): repository variable
+`ENABLE_MUTATING_E2E=1` enables the guarded `sql-suites` and `e2e-erp-web` jobs;
+`E2E_DISPOSABLE_DB_HOSTS`, `E2E_SUPABASE_URL`, `E2E_SUPABASE_ANON_KEY`,
+`PRODUCTION_DB_HOST`, `LIVE_DEV_DB_HOST` and `E2E_DB_ENVIRONMENT` are variables,
+while `E2E_DATABASE_URL`, `E2E_ERP_EMAIL` and `E2E_ERP_PASSWORD` are secrets.
+The staging workflow additionally uses `STAGING_SUPABASE_URL`,
+`STAGING_SUPABASE_ANON_KEY` and requires the dispatch input
+`RUN_MUTATING_E2E=1`.
+
+Run projects separately — never assume the global `pnpm test:e2e` is a release
+gate:
+
+```sh
+pnpm test:e2e:erp   # ERP project (mutating specs gated as above)
+pnpm test:e2e:web   # web project (stock-flip probe gated as above)
+```
 
 All four Next.js apps must be running. The internal email service
 (`services/email`) must be running for signup/invitation smoke tests. The OCR
@@ -39,10 +69,11 @@ pnpm exec playwright test --project=setup --project=erp --project=web
 ```
 
 `playwright.config.ts` defines all five projects above (including the two
-unauthenticated smoke projects). Running the full suite without `ERP_EMAIL`,
-`ERP_PASSWORD`, and `E2E_DATABASE_URL` still passes the public smoke checks but
-the ERP and database-backed storefront specs fail fast with a clear
-"Set E2E_DATABASE_URL…" error; that is expected, not an app regression.
+unauthenticated smoke projects). Without `RUN_MUTATING_E2E=1` and a disposable
+`E2E_DATABASE_URL`, mutating specs are **skipped** by the shared gate. Other
+read-only database-backed specs still fail fast with a clear
+"Set E2E_DATABASE_URL…" error when no DSN is configured; that is expected, not
+an app regression.
 
 Diagnostics specs use `domcontentloaded` instead of `networkidle` because the
 ERP keeps long-lived polling connections open. They filter known dev-only noise
@@ -57,6 +88,9 @@ The signup cleanup helper in `apps/saas-website/app/(website)/api/auth/signup`
 follows the same rule: delete dependent rows before deleting the auth user.
 
 ## Last verified
+
+The historical results below predate the new mutating gate and CI/SQL workflow
+changes; they were **not** re-run as release evidence after those changes.
 
 - `pnpm exec playwright test --project=platform --project=website`: **11 passed**.
   The missing `platform`/`website` projects were added to `playwright.config.ts`,

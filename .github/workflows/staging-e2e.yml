@@ -56,10 +56,10 @@ jobs:
           const hosts = (value) => (value || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
           const allowedHosts = hosts(process.env.E2E_DISPOSABLE_DB_HOSTS);
           const forbiddenHosts = hosts(process.env.E2E_FORBIDDEN_DB_HOSTS);
-          forbiddenHosts.push(
-            (process.env.PRODUCTION_DB_HOST || "").trim().toLowerCase(),
-            (process.env.LIVE_DEV_DB_HOST || "").trim().toLowerCase(),
-          ).filter(Boolean);
+          for (const value of [process.env.PRODUCTION_DB_HOST, process.env.LIVE_DEV_DB_HOST]) {
+            const host = (value || "").trim().toLowerCase();
+            if (host) forbiddenHosts.push(host);
+          }
           let disposable = false;
           try {
             const u = new URL(raw);

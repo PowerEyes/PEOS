@@ -223,7 +223,11 @@ Historical invoices/orders must remain immutable when transaction-affecting sett
 
 ## 7. Phase 6 — approvals, import/export, audit UI, documentation, rollout
 
-**State: partially implemented in uncommitted code; staging/runtime unverified.** Documentation and the invalid-report exclusion are reconciled here and in the settings plan; approvals, import/export redaction, audit UI and retired-code cleanup remain pending release gates.
+**State: partially implemented in uncommitted code; staging/runtime unverified.**
+Documentation reconciliation is **incomplete**: the superseded report is
+excluded here, but several stale claims remain outside this file until the
+migrations are applied and verified. Approvals, import/export redaction, audit
+UI and retired-code cleanup remain pending release gates.
 
 1. **Approval queue**
    - `public.setting_change_requests` exists but has no UI/RPC consumer.
@@ -300,10 +304,11 @@ pnpm exec playwright test --project=web
 
 Also required:
 
-- Full `pnpm build` in **CI/Linux**; local Windows currently fails with turbo `spawn UNKNOWN`.
-- SQL suites: `supabase/tests/rls_audit.sql`, `supabase/tests/settings_control_plane.sql`, branch/role/subscription/break-glass probes.
-- Isolated BLOCKED plans from `docs/ADVANCED_TEST_REPORT.md` §9: concurrency, payment failure/recovery with Razorpay test keys, refund concurrency, IDOR/direct REST/RPC, load test, backup/restore, staging migration and rollback drill.
-- Mutating Playwright only with `RUN_MUTATING_E2E=1`, a disposable DB and role fixtures.
+- A `pnpm build` job is now defined in **CI/Linux** (`.github/workflows/ci.yml`); there is no green merged-commit evidence yet. Local Windows scoped `next build` for `@poweros/erp` and `@poweros/web` passed, but the aggregate turbo build can still fail with `spawn UNKNOWN`. Do not claim build-in-CI is verified.
+- SQL suites: `supabase/tests/*.sql` are wired into a guarded CI job that runs only against an explicitly disposable `E2E_DATABASE_URL`. No SQL result is available yet, so these gates are NO-GO until executed on a migrated scratch DB.
+- Isolated BLOCKED plans from `docs/ADVANCED_TEST_REPORT.md` §9: concurrency, payment failure/recovery with Razorpay test keys, refund concurrency, IDOR/direct REST/RPC, load test, backup/restore, staging migration and rollback drill. These remain plans only; no executable harness or evidence exists.
+- Mutating Playwright specs/tests are gated by `RUN_MUTATING_E2E=1` plus a disposable DB via the shared helper. The coverage was added in this pass but has not been executed; role fixtures remain outstanding. No global mutating gate should be claimed as verified.
+- The aggregate `pnpm typecheck` and `pnpm lint` are not currently green locally: the restored `apps/saas-website` and `apps/saas-platform` workspaces have no installed dependencies, so `tsc` cannot resolve `next`, `react` or Node types there and `next lint` is not on PATH. Both filesets were left untouched; the scoped `@poweros/erp` and `@poweros/web` typecheck/lint commands pass, and CI installs all workspace dependencies before running the aggregate gates.
 - Per-setting on/off tests, including old-vs-new invoice immutability and prefix changes.
 
 ### Operations and evidence
@@ -320,18 +325,26 @@ Also required:
    - Fresh DB clone + backup.
    - Fix duplicate phone and schema drift first.
    - Apply full stream through `20261228000000_website_restore_fix.sql`.
-   - Apply Phase 1, hardening, Phase 2 and Phase 0 closure migrations last:
-     - `20261229000000_settings_control_plane.sql`
-     - `20261230000000_settings_hardening.sql`
-     - `20261231000000_phase2_effective_settings.sql`
+   - Apply Phase 1, hardening, Phase 2, Phase 0 closure and storefront-compat migrations in filename order:
+     - `20261229000000_settings_control_plane.sql` (supplied, unapplied)
+     - `20261230000000_settings_hardening.sql` (supplied, unapplied)
+     - `20261231000000_phase2_effective_settings.sql` (supplied, unapplied)
      - `20270101000000_complete_grants_allowlist.sql`
      - `20270101000010_prescription_approval_resolution.sql`
      - `20270101000020_customer_phone_merge.sql`
      - `20270101000030_next_code_org_guard.sql`
+     - `20270102000000_storefront_checkout_compat.sql` (supplied, unapplied)
+     - `20270102000001_place_sale_service_org.sql` (supplied, unapplied)
+     - `20270102000002_place_sale_service_org.sql` (supplied, unapplied)
+     - `20270103000000_phase3_module_enforcement.sql` (supplied, unapplied)
+     - `20270103000010_role_permissions_id_repair.sql` (supplied, unapplied)
+     - `20270103000020_storefront_settings.sql` (supplied, unapplied)
+     - `20270103000030_company_branding_policy_settings.sql` (supplied, unapplied)
+     - Verify each file and its dependencies in staging before marking any version applied; do not hand-mark failed migrations.
    - Run SQL tests. Do not hand-mark failed migrations applied.
 
 2. **Close Phase 0 and security blockers**
-   - Rotate exposed credentials externally; confirm caches are purged; run grants/Rx/merge/RBAC suites; reconcile docs (supplied).
+   - Rotate exposed credentials externally; confirm caches are purged; run grants/Rx/merge/RBAC suites; reconcile docs (incomplete — stale claims corrected here, still unverified against applied schema).
 
 3. **Phase 2 verification**
    - GST, discount, quotation, lab, numbering, idempotency, concurrent replay, storefront org binding.
@@ -356,4 +369,12 @@ Also required:
 
 ## 10. Bottom line
 
-The application is **not production-ready** today. The settings control plane is a reversible foundation, and the Phase 2 plus Phase 0 closure slices are code-complete with forward SQL and staging suites supplied. Nothing that changes money, access or transaction behaviour has been runtime-verified, and no migration has been applied. The remaining blockers are external credential rotation, a fresh staging apply with evidence, live schema drift, data review, and the still-blocked test plans; until those close, the verdict stays **NO-GO**.
+The application is **not production-ready** today. The settings control plane is
+a reversible foundation; the Phase 2, Phase 3/4 and Phase 0 closure slices are
+**code plus forward SQL supplied in uncommitted work, with nothing applied or
+runtime-verified**. Nothing that changes money, access or transaction
+behaviour has been runtime-verified, and no migration has been applied. The CI
+build job and the shared mutating-E2E gate were added in this pass but have no
+green/executed evidence yet. The remaining blockers are external credential
+rotation, a fresh staging apply with evidence, live schema drift, data review,
+and the still-blocked §9 plans; until those close, the verdict stays **NO-GO**.

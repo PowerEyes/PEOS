@@ -3,7 +3,19 @@
 import { useState } from "react";
 import { Share2, Copy, Check, Users } from "lucide-react";
 
-export function ReferralPanel({ customerId, customerName }: { customerId: string; customerName: string }) {
+export function ReferralPanel({
+  customerId,
+  customerName,
+  points = 200,
+  discount = 100,
+  currency = "INR",
+}: {
+  customerId: string;
+  customerName: string;
+  points?: number;
+  discount?: number;
+  currency?: string;
+}) {
   const [link, setLink] = useState("");
   const [code, setCode] = useState("");
   const [copied, setCopied] = useState(false);
@@ -28,8 +40,8 @@ export function ReferralPanel({ customerId, customerName }: { customerId: string
       <div className="flex items-start gap-3 mb-4">
         <Users size={22} className="text-gold-400 shrink-0 mt-0.5"/>
         <div>
-          <p className="font-bold text-lg">Refer Friends — Earn 200 Points</p>
-          <p className="text-slate-300 text-sm mt-0.5">Every friend who orders using your link earns you 200 loyalty points, and they get ₹100 off their first order.</p>
+          <p className="font-bold text-lg">Refer Friends — Earn {points} Points</p>
+          <p className="text-slate-300 text-sm mt-0.5">Every friend who orders using your link earns you {points} loyalty points, and they get {currency}{discount} off their first order.</p>
         </div>
       </div>
 
@@ -47,7 +59,7 @@ export function ReferralPanel({ customerId, customerName }: { customerId: string
             </button>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a href={`https://wa.me/?text=Get%20eyeglasses%20at%20Power%20Eyes%20Opticals%20with%20₹100%20off%20using%20my%20link%3A%20${encodeURIComponent(link)}`}
+            <a href={`https://wa.me/?text=${encodeURIComponent(`Get eyeglasses at Power Eyes Opticals with ${currency}${discount} off using my link: ${link}`)}`}
               target="_blank" className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 transition">
               💬 Share on WhatsApp
             </a>

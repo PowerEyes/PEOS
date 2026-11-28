@@ -13,6 +13,8 @@ import {
   Users,
   History,
   ExternalLink,
+  ClipboardList,
+  ArrowLeftRight,
 } from "lucide-react";
 import type { AppSettings } from "@/lib/settings";
 import { BusinessSection } from "./section-business";
@@ -25,6 +27,9 @@ import { PrefixesSection } from "./section-prefixes";
 import { TemplatesSection } from "./section-templates";
 import { TeamSection } from "./section-team";
 import { ChangeHistorySection } from "./section-history";
+import { ApprovalQueueSection } from "./section-approvals";
+import { ImportExportSection } from "./section-import-export";
+import type { SettingHistoryRow, SettingRequestRow } from "./governance";
 
 const SECTIONS = [
   {
@@ -77,6 +82,18 @@ const SECTIONS = [
     desc: "Roles and branch permissions",
   },
   {
+    key: "approvals",
+    label: "Approvals",
+    icon: ClipboardList,
+    desc: "Pending owner decisions",
+  },
+  {
+    key: "import-export",
+    label: "Import / Export",
+    icon: ArrowLeftRight,
+    desc: "Redacted export, dry-run diff",
+  },
+  {
     key: "history",
     label: "Change History",
     icon: History,
@@ -92,6 +109,7 @@ export function SettingsPage({
   loyalty,
   templates,
   audit,
+  pendingRequests,
   role,
   initialSection,
 }: {
@@ -101,7 +119,8 @@ export function SettingsPage({
   branches: any[];
   loyalty: any;
   templates: any[];
-  audit: any[];
+  audit: SettingHistoryRow[];
+  pendingRequests: SettingRequestRow[];
   role: string;
   initialSection: string;
 }) {
@@ -189,7 +208,11 @@ export function SettingsPage({
             <TemplatesSection templates={templates} canEdit={canEdit} />
           )}
           {active === "team" && <TeamSection canEdit={canEdit} />}
-          {active === "history" && <ChangeHistorySection rows={audit} />}
+          {active === "approvals" && (
+            <ApprovalQueueSection rows={pendingRequests} canEdit={canEdit} isOwner={role === "owner"} />
+          )}
+          {active === "import-export" && <ImportExportSection canEdit={canEdit} />}
+          {active === "history" && <ChangeHistorySection rows={audit} canEdit={canEdit} />}
         </div>
       </div>
     </div>

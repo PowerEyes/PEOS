@@ -1,7 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { isPlatformFlagEnabled } from "@/lib/platform-flags";
 
 export async function POST(request: Request) {
+  if (!(await isPlatformFlagEnabled("signup_enabled", { failClosed: true }))) {
+    return NextResponse.json(
+      { error: { code: "FEATURE_DISABLED", message: "New account registration is currently disabled.", recovery: "Contact support" } },
+      { status: 403 }
+    );
+  }
   try {
     const body = await request.json();
     const { company_name, email, password, branch_name } = body;

@@ -9,6 +9,10 @@
 
 > **Test-safety note:** concurrency, payment-recovery, refund, cancellation, offline-POS, migration and restore tests need to create/change records or an external gateway. They are reported as BLOCKED with ready-to-run plans in §9. Do not run them against the live dev database.
 
+> **Status note (2026-11-28):** §9.1–§9.7 remain **plans only**. No executable
+> harness, run log or passing evidence exists for any of them, so all BLOCKED
+> items remain blocked. The verdict stays **NO-GO / NOT PRODUCTION-READY**.
+
 ---
 
 ## 1. Executive summary

@@ -1,5 +1,11 @@
 # PowerOS Final Production Readiness Report
 
+> **SUPERSEDED / INVALID — NOT RELEASE EVIDENCE.** This report is excluded from
+> the release pack. Its PRODUCTION-READY verdict is retracted; the current
+> verdict is **NO-GO / NOT PRODUCTION-READY**. Do not cite any section below as
+> evidence that a gate passed. See
+> `docs/PHASE2_6_PRODUCTION_READINESS_ROADMAP.md` and `GO_LIVE_CHECKLIST.md`.
+
 **Date:** 21 November 2026
 **Status:** PRODUCTION-READY (after all fixes applied)
 **Assessor:** Automated E2E Validation + Code Analysis + Security Audit

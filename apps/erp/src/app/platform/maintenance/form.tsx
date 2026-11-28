@@ -1,8 +1,20 @@
 "use client";
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { setMaintenanceMode } from "../actions";
 
-export function MaintenanceForm({ enabled, message, updatedAt }: { enabled: boolean; message: string; updatedAt: string | null }) {
+export function MaintenanceForm({
+  enabled,
+  message,
+  updatedAt,
+  persistedKeys = [true, true],
+}: {
+  enabled: boolean;
+  message: string;
+  updatedAt: string | null;
+  persistedKeys?: [boolean, boolean];
+}) {
+  const router = useRouter();
   const [on, setOn] = useState(enabled);
   const [text, setText] = useState(message);
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>({});
@@ -11,7 +23,11 @@ export function MaintenanceForm({ enabled, message, updatedAt }: { enabled: bool
   function save(e: React.FormEvent) {
     e.preventDefault();
     setMsg({});
-    start(async () => setMsg(await setMaintenanceMode({ enabled: on, message: text })));
+    start(async () => {
+      const result = await setMaintenanceMode({ enabled: on, message: text });
+      setMsg(result);
+      if (!result.error) router.refresh();
+    });
   }
 
   return (
@@ -22,7 +38,10 @@ export function MaintenanceForm({ enabled, message, updatedAt }: { enabled: bool
           <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="w-5 h-5" />
           <span className="font-medium">Enable Maintenance Mode</span>
         </label>
-        <p className="text-sm text-slate-500">When enabled, all non-admin users will see the maintenance message.</p>
+        <p className="text-sm text-slate-500">
+          Saved in <code>platform_settings</code> as <code>maintenance_enabled</code> and{" "}
+          <code>maintenance_message</code>. Each change is written to the platform audit log.
+        </p>
         <div>
           <label className="block text-sm font-medium mb-1">Maintenance Message</label>
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} className="field w-full" />
@@ -31,6 +50,11 @@ export function MaintenanceForm({ enabled, message, updatedAt }: { enabled: bool
           <button disabled={pending} className="btn btn-primary">{pending ? "Saving…" : "Save Settings"}</button>
           {updatedAt && <span className="text-xs text-slate-500">Last saved {new Date(updatedAt).toLocaleString()}</span>}
         </div>
+        {!persistedKeys.every(Boolean) && (
+          <p className="text-xs text-amber-700">
+            Some maintenance keys have not been written yet — saving will create them.
+          </p>
+        )}
         {msg.error && <p className="text-xs text-rose-400">{msg.error}</p>}
         {msg.ok && <p className="text-xs text-emerald-400">{msg.ok}</p>}
       </form>

@@ -34,7 +34,7 @@ function StarRow({ rating, count }: { rating: number; count: number }) {
 
 export default function ProductPage({ params }: Params) {
   const { id } = params;
-  const { whatsappNumber } = useSite();
+  const { whatsappNumber, currency, freeShippingThreshold } = useSite();
   const [product,  setProduct]  = useState<any>(null);
   const [reviews,  setReviews]  = useState<any[]>([]);
   const [related,  setRelated]  = useState<any[]>([]);
@@ -64,7 +64,9 @@ export default function ProductPage({ params }: Params) {
 
   const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const imgUrl = (img?: string) => img ? `${SB_URL}/storage/v1/object/public/product-images/${img}` : null;
-  const inr    = (n: any) => `₹${Number(n||0).toLocaleString("en-IN")}`;
+  const money  = (n: any) => currency === "INR"
+    ? `₹${Number(n||0).toLocaleString("en-IN")}`
+    : `${currency} ${Number(n||0).toLocaleString("en-IN")}`;
   const disc   = (m: any, s: any) => m && s && m > s ? Math.round((m-s)/m*100) : 0;
 
   useEffect(() => {
@@ -175,8 +177,8 @@ export default function ProductPage({ params }: Params) {
             </div>
             {/* Price */}
             <div className="flex items-baseline gap-3">
-              <span className="text-4xl font-extrabold text-navy-900">{inr(product.selling_price)}</span>
-              {d > 0 && <><span className="text-xl text-slate-400 line-through">{inr(product.mrp)}</span>
+              <span className="text-4xl font-extrabold text-navy-900">{money(product.selling_price)}</span>
+              {d > 0 && <><span className="text-xl text-slate-400 line-through">{money(product.mrp)}</span>
                 <span className="rounded-full bg-rose-100 px-3 py-0.5 text-sm font-bold text-rose-600">{d}% OFF</span></>}
             </div>
             {/* Stock */}
@@ -206,7 +208,7 @@ export default function ProductPage({ params }: Params) {
             </div>
             {/* Trust row */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-slate-600">
-              {[["🚚","Free Shipping above ₹999"],["🔄","Easy 7-day returns"],["🛡️","1-year warranty"]].map(([e,t])=>(
+              {[["🚚",`Free Shipping above ${money(freeShippingThreshold)}`],["🔄","Easy 7-day returns"],["🛡️","1-year warranty"]].map(([e,t])=>(
                 <div key={t as string} className="flex items-center gap-1 rounded-xl bg-slate-50 p-2"><span>{e}</span><span>{t}</span></div>))}
             </div>
           </div>
@@ -270,7 +272,7 @@ export default function ProductPage({ params }: Params) {
                   </div>
                   <div className="p-2.5"><p className="text-xs text-slate-400 truncate">{p.brand}</p>
                     <p className="text-xs font-semibold truncate">{p.model}</p>
-                    <p className="text-xs font-bold text-navy-900 mt-0.5">₹{Number(p.selling_price).toLocaleString("en-IN")}</p></div>
+                    <p className="text-xs font-bold text-navy-900 mt-0.5">{money(p.selling_price)}</p></div>
                 </a>))}
             </div>
           </section>)}
@@ -282,8 +284,8 @@ export default function ProductPage({ params }: Params) {
           <div className="mx-auto flex max-w-6xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold text-navy-900">{product.brand} {product.model}</p>
-              <p className="text-sm font-bold text-navy-900">{inr(product.selling_price)}
-                {d > 0 && <span className="ml-1.5 text-xs font-normal text-slate-400 line-through">{inr(product.mrp)}</span>}</p>
+              <p className="text-sm font-bold text-navy-900">{money(product.selling_price)}
+                {d > 0 && <span className="ml-1.5 text-xs font-normal text-slate-400 line-through">{money(product.mrp)}</span>}</p>
             </div>
             {product.power_eligible
               ? <button onClick={()=>setConfOpen(true)} className="shrink-0 rounded-full bg-gold-500 px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-white hover:bg-gold-600 transition active:scale-95 shadow-sm">Choose Lenses</button>
