@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  presets: [require("../../packages/ui/tailwind-preset.cjs")],
   darkMode: ["class"],
   content: [
     "./pages/**/*.{ts,tsx}",
@@ -50,30 +51,6 @@ module.exports = {
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
-        },
-        navy: {
-          50: "#f0f4ff",
-          100: "#e0eaff",
-          200: "#c2d8ff",
-          300: "#9dc0ff",
-          400: "#6ea0ff",
-          500: "#3f83f8",
-          600: "#2f6df2",
-          700: "#1c57d6",
-          800: "#1243b0",
-          900: "#0d308f",
-        },
-        gold: {
-          50: "#fffdf0",
-          100: "#fff4d6",
-          200: "#ffe8ac",
-          300: "#ffd67f",
-          400: "#ffbe4f",
-          500: "#ffa940",
-          600: "#e08c33",
-          700: "#b36e25",
-          800: "#865019",
-          900: "#693b0f",
         },
       },
       borderRadius: {

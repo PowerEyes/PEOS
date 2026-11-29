@@ -4,7 +4,13 @@ body { @apply bg-canvas text-navy-900 antialiased; }
 .field { @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-navy-700 focus:ring-2 focus:ring-navy-700/10; }
 .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition active:scale-[.97] disabled:opacity-50; }
 .btn-primary { @apply bg-navy-800 text-white hover:bg-navy-700; }
-.btn-gold { @apply bg-gold-500 text-white hover:bg-gold-600; }
+.btn-gold { @apply bg-gold-600 text-white hover:bg-gold-700; }
 .btn-ghost { @apply border border-slate-200 bg-white text-navy-900 hover:bg-slate-50; }
 .card { @apply rounded-2xl border border-slate-100 bg-white shadow-[0_1px_2px_rgba(10,34,64,.04)]; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+:focus-visible { outline: 2px solid theme("colors.gold.500"); outline-offset: 2px; }
+.btn:focus-visible, .field:focus-visible { outline: none; }
+::selection { background: theme("colors.gold.200"); }
+.table-dense th { @apply px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500; }
+.table-dense td { @apply px-3 py-2 text-sm text-slate-800; }
+@media (max-width: 640px) { .field, select, textarea, input { font-size: 16px; } }
