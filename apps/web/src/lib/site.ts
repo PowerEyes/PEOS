@@ -12,6 +12,8 @@ export type SiteSettings = {
   whatsappNumber: string;
   instagram: string;
   analyticsId: string;
+  /** ERP Company → Branding logo URL (`branding.logo_url`). */
+  logoUrl: string;
   /** Store phone numbers (digits only) from active branches, main store first. */
   phones: string[];
   hours: string;
@@ -22,9 +24,18 @@ export const DEFAULT_SITE: SiteSettings = {
   whatsappNumber: "",
   instagram: "",
   analyticsId: "",
+  logoUrl: "",
   phones: [],
   hours: "Mon–Sun 10 AM – 9 PM",
 };
+
+function settingString(value: unknown): string {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const wrapped = value as Record<string, unknown>;
+    return settingString(wrapped.value ?? wrapped.raw);
+  }
+  return typeof value === "string" ? value.trim() : "";
+}
 
 export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
   try {
@@ -37,6 +48,11 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
     // Legacy adapter shape stays intact; resolver values are layered on top
     // so existing consumers keep working with the same camelCase fields.
     Object.assign(s, storefrontConfigFromRows((storefrontRows ?? []) as { key: string; value: unknown }[]));
+    for (const r of storefrontRows ?? []) {
+      if (r.key === "branding.logo_url" || r.key === "brand_logo_url") {
+        s.logoUrl = settingString(r.value);
+      }
+    }
     for (const r of data ?? []) {
       const v = typeof r.value === "string" ? r.value : "";
       if (r.key === "whatsapp_number") {

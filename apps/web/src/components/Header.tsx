@@ -10,6 +10,7 @@ import { PORTAL_NAV } from "@/lib/portal-nav";
 import { useChrome } from "@/components/chrome";
 import { DEFAULT_NAV, DEFAULT_ANNOUNCEMENT, DEFAULT_LOGO, type NavItem } from "@/lib/chrome-data";
 import { siteImgUrl } from "@/lib/types";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { useSite } from "@/lib/site-context";
 import { waHref } from "@/lib/wa";
 
@@ -56,6 +57,8 @@ export function Header({ portal = false }: { portal?: boolean }) {
   // Publish the live header height so sticky toolbars (filters) sit exactly beneath the fixed header.
   useEffect(() => { const el = hdrRef.current; if (!el) return; const set = () => document.documentElement.style.setProperty("--hdr", el.offsetHeight + "px"); set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect(); }, []);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(mobileOpen, () => setMobileOpen(false), mobileDrawerRef);
   const [mega, setMega] = useState<string|null>(null);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -221,7 +224,7 @@ export function Header({ portal = false }: { portal?: boolean }) {
           <Link href="/my" className="flex flex-col items-center rounded-full p-2 hover:bg-slate-100" aria-label="Account">
             <User size={20}/><span className="text-[9px] text-slate-500 hidden sm:block">Account</span>
           </Link>
-          <Link href="/my/wishlist" className="flex flex-col items-center rounded-full p-2 hover:bg-slate-100" aria-label="Wishlist">
+          <Link href="/wishlist" className="flex flex-col items-center rounded-full p-2 hover:bg-slate-100" aria-label="Wishlist">
             <Heart size={20}/><span className="text-[9px] text-slate-500 hidden sm:block">Wishlist</span>
           </Link>
           <Link href="/cart" className="relative flex flex-col items-center rounded-full p-2 hover:bg-slate-100" aria-label="Cart">
@@ -303,10 +306,11 @@ export function Header({ portal = false }: { portal?: boolean }) {
         {mobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
             <motion.div className="absolute inset-0 bg-navy-900/50 backdrop-blur-sm" onClick={()=>setMobileOpen(false)} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}/>
-            <motion.div className="absolute right-0 top-0 flex h-full w-80 max-w-[calc(100vw-48px)] flex-col bg-white shadow-2xl" initial={{x:"100%"}} animate={{x:0}} exit={{x:"100%"}} transition={{type:"spring",damping:30,stiffness:300}}>
+            <motion.div ref={mobileDrawerRef} role="dialog" aria-modal="true" aria-label="Site menu" tabIndex={-1}
+              className="absolute right-0 top-0 flex h-full w-80 max-w-[calc(100vw-48px)] flex-col bg-white shadow-2xl outline-none" initial={{x:"100%"}} animate={{x:0}} exit={{x:"100%"}} transition={{type:"spring",damping:30,stiffness:300}}>
               <div className="flex items-center justify-between border-b border-slate-100 p-4">
                 <span className="font-bold text-navy-900">{portal ? "My Account" : "Menu"}</span>
-                <button onClick={()=>setMobileOpen(false)} className="rounded-full bg-slate-100 p-1.5 hover:bg-slate-200 transition"><X size={18}/></button>
+                <button onClick={()=>setMobileOpen(false)} aria-label="Close menu" className="rounded-full bg-slate-100 p-1.5 hover:bg-slate-200 transition"><X size={18}/></button>
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-1">
                 {portal && PORTAL_NAV.map(({ href, label, icon: I }) => (
@@ -347,7 +351,7 @@ export function Header({ portal = false }: { portal?: boolean }) {
             <span className="text-lg leading-none">👓</span>
             <span className="text-[10px] font-medium mt-0.5">Shop</span>
           </Link>
-          <Link href="/my/wishlist" className="flex flex-col items-center justify-center py-1 px-3 text-slate-600 hover:text-navy-900 transition active:scale-95">
+          <Link href="/wishlist" className="flex flex-col items-center justify-center py-1 px-3 text-slate-600 hover:text-navy-900 transition active:scale-95">
             <Heart size={18} />
             <span className="text-[10px] font-medium mt-0.5">Wishlist</span>
           </Link>

@@ -1,10 +1,11 @@
 
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Tag, Eye } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 const QUIET = ["/product", "/checkout", "/my", "/login", "/track-order", "/compare"];
 
 const STORAGE_KEY = "pe_exit_popup_shown";
@@ -13,6 +14,8 @@ export type ExitOffer = { code: string; label: string; sub: string } | null;
 export function ExitIntentPopup({ offer }: { offer: ExitOffer }) {
   const [visible, setVisible] = useState(false);
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(visible, () => setVisible(false), dialogRef);
   const path = usePathname() ?? "";
   const quiet = QUIET.some((q) => path === q || path.startsWith(q + "/"));
 
@@ -56,10 +59,11 @@ export function ExitIntentPopup({ offer }: { offer: ExitOffer }) {
           <motion.div className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             initial={{ opacity:0 }} animate={{ opacity:1 }} exit={{ opacity:0 }}
             onClick={() => setVisible(false)}/>
-          <motion.div className="relative w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden"
+          <motion.div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Special offer" tabIndex={-1}
+            className="relative w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden outline-none"
             initial={{ scale:.85, opacity:0, y:20 }} animate={{ scale:1, opacity:1, y:0 }}
             exit={{ scale:.9, opacity:0 }} transition={{ type:"spring", damping:22, stiffness:300 }}>
-            <button onClick={() => setVisible(false)} className="absolute right-4 top-4 z-10 rounded-full bg-black/10 p-1.5 hover:bg-black/20 transition">
+            <button onClick={() => setVisible(false)} aria-label="Close offer" className="absolute right-4 top-4 z-10 rounded-full bg-black/10 p-1.5 hover:bg-black/20 transition">
               <X size={16} className="text-white"/>
             </button>
             {/* Top banner */}

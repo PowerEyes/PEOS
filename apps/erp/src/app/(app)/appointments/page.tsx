@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Calendar, Plus, Stethoscope, Check, X, Clock, User, ChevronRight, Eye, Pencil } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { ExaminationForm } from "./examination-form";
-import { Drawer } from "@poweros/ui";
+import { Drawer, useToast } from "@poweros/ui";
 import { dbError } from "@poweros/business-rules";
 import { createAppointment, editAppointment, setAppointmentStatus } from "./actions";
 
@@ -33,6 +33,7 @@ type Branch = { id:string; name:string };
 
 export default function AppointmentsPage() {
   const scope = useScope();
+  const toast = useToast();
   const [date,       setDate]       = useState(new Date().toISOString().slice(0,10));
   const [appts,      setAppts]      = useState<Appt[]>([]);
   const [loading,    setLoading]    = useState(true);
@@ -89,7 +90,7 @@ export default function AppointmentsPage() {
   async function updateStatus(id:string, status:string) {
     setUpdating(id);
     const result = await setAppointmentStatus(id,status);
-    setUpdating(null); if ("error" in result && result.error) alert(result.error); load();
+    setUpdating(null); if ("error" in result && result.error) toast(result.error, "err"); load();
   }
 
   async function saveEdit() {
@@ -106,7 +107,7 @@ export default function AppointmentsPage() {
       updated_at: new Date().toISOString(),
     });
     setEditBusy(false);
-    if ("error" in result && result.error) return alert(result.error);
+    if ("error" in result && result.error) { toast(result.error, "err"); return; }
     setEditAppt(null); load();
   }
 
@@ -114,11 +115,11 @@ export default function AppointmentsPage() {
   const bookSelC = customers.find((c:any) => c.id === bookCustId);
 
   async function bookSave() {
-    if (!bookCustId) return alert("Choose a customer");
+    if (!bookCustId) { toast("Choose a customer", "err"); return; }
     setBookBusy(true);
     const result = await createAppointment({ ...bookF, customer_id: bookCustId, duration_mins: Number(bookF.duration_mins), optometrist: bookF.optometrist || null, notes: bookF.notes || null });
     setBookBusy(false);
-    if ("error" in result && result.error) return alert(result.error);
+    if ("error" in result && result.error) { toast(result.error, "err"); return; }
     setBookOpen(false); setBookCustId(""); setBookCq("");
     setBookF({ appt_type:"Eye Test", appt_date: new Date().toISOString().slice(0,10), appt_time:"10:00", duration_mins:"30", optometrist:"", notes:"", status:"scheduled", branch_id: branches[0]?.id ?? "" });
     load();

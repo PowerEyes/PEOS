@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { Drawer, Pill, useToast } from "@poweros/ui";
 import { Plus, Star, Trash2, UploadCloud } from "lucide-react";
 import { inr } from "@poweros/business-rules";
-import { imgUrl, shrink } from "@/lib/image";
-import { putImage } from "@/lib/upload";
+import { imgUrl } from "@/lib/image";
+import { MAX_PRODUCT_IMAGES, uploadImages } from "@/lib/upload";
 import { saveLensPackage } from "./actions";
 const DESIGNS = ["single_vision", "progressive", "bifocal", "reading", "non_prescription"]; const IDX = ["1.50", "1.56", "1.60", "1.67", "1.74"]; const COAT = ["HC", "HMC", "Blue Cut", "Photochromic", "Polarized"];
 const blank = { code: "", name: "", design: "single_vision", segment: "", short_desc: "", base_price: "", mrp: "", tax_pct: "5", features: "", indexes: [] as string[], coatings: [] as string[], sph_min: "", sph_max: "", cyl_max: "", images: [] as string[], status: "active", display_order: "0" };
@@ -16,10 +16,15 @@ export function PackagesView({ packages }: { packages: any[] }) {
   const n = (s: any) => (String(s).trim() === "" ? null : Number(s)); const tog = (key: "indexes" | "coatings", v: string) => setF({ ...f, [key]: f[key].includes(v) ? f[key].filter((x: string) => x !== v) : [...f[key], v] });
   const fileRef = useRef<HTMLInputElement>(null); const cameraRef = useRef<HTMLInputElement>(null); const [uploading, setUploading] = useState(false);
   async function upload(files: FileList | null) {
-    if (!files || files.length === 0) return; setUploading(true); const added: string[] = [];
+    if (!files?.length) return;
+    const current = f.images?.length ?? 0;
+    const room = MAX_PRODUCT_IMAGES - current;
+    if (room <= 0) return toast(`You can add up to ${MAX_PRODUCT_IMAGES} images. Remove one first.`, "err");
+    if (files.length > room) toast(`Only ${room} more image${room === 1 ? "" : "s"} can be added.`, "err");
+    setUploading(true);
     try {
-      for (const file of Array.from(files).slice(0, 10 - (f.images?.length ?? 0))) added.push(await putImage(await shrink(file, 1400), "product-images"));
-      setF({ ...f, images: [...(f.images ?? []), ...added] });
+      const added = await uploadImages(files, { bucket: "product-images", current, max: MAX_PRODUCT_IMAGES, maxEdge: 1400 });
+      setF((x: any) => ({ ...x, images: [...(x.images ?? []), ...added].slice(0, MAX_PRODUCT_IMAGES) }));
     } catch (e: any) { toast(e?.message ?? "Upload failed — try again.", "err"); } finally { setUploading(false); }
   }
   async function save() { const r = await saveLensPackage({ id: cur?.id, code: f.code, name: f.name, design: f.design, segment: f.segment || null, short_desc: f.short_desc || null, base_price: n(f.base_price), mrp: n(f.mrp), tax_pct: Number(f.tax_pct),
@@ -46,11 +51,11 @@ export function PackagesView({ packages }: { packages: any[] }) {
         <div className="grid grid-cols-3 gap-3"><L t="SPH min"><input className="field" value={f.sph_min} onChange={(e) => setF({ ...f, sph_min: e.target.value })} /></L><L t="SPH max"><input className="field" value={f.sph_max} onChange={(e) => setF({ ...f, sph_max: e.target.value })} /></L><L t="CYL max"><input className="field" value={f.cyl_max} onChange={(e) => setF({ ...f, cyl_max: e.target.value })} /></L></div>
         <div className="grid grid-cols-2 gap-3"><L t="Status"><select className="field" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>{["active", "draft", "inactive"].map((s) => <option key={s}>{s}</option>)}</select></L><L t="Display order"><input type="number" className="field" value={f.display_order} onChange={(e) => setF({ ...f, display_order: e.target.value })} /></L></div>
         <div>
-          <span className="mb-1 block text-xs text-slate-500">Images (optional)</span>
+          <div className="mb-1 flex items-center justify-between text-xs text-slate-500"><span>Images (optional)</span><span>{(f.images ?? []).length}/{MAX_PRODUCT_IMAGES}</span></div>
           <div className="grid grid-cols-3 gap-2">
             {(f.images ?? []).map((p: string, i: number) => (
               <div key={p} className="group relative aspect-square overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-                <img src={imgUrl(p)!} alt="" className="h-full w-full object-contain" />
+                <img src={imgUrl(p)} alt="" className="h-full w-full object-contain" />
                 {i === 0 && <span className="absolute left-1 top-1 rounded-full bg-gold-500 px-2 py-0.5 text-[10px] text-white">Main</span>}
                 <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-white/90 p-1 opacity-0 transition group-hover:opacity-100 max-sm:opacity-100">
                   {i > 0 && <button type="button" title="Make main" onClick={() => setF({ ...f, images: [p, ...f.images.filter((x: string) => x !== p)] })}><Star size={15} /></button>}
@@ -65,7 +70,7 @@ export function PackagesView({ packages }: { packages: any[] }) {
               <span className="mt-1 text-[11px] text-slate-400">JPG/PNG · auto-resized to 1400px</span>
             </button>
             <button type="button" onClick={() => cameraRef.current?.click()} disabled={uploading} className="grid place-items-center rounded-2xl border-2 border-dashed border-slate-300 p-4 text-center text-sm text-slate-500 transition hover:bg-slate-50 disabled:opacity-60">
-              <UploadCloud className="mb-1" />Take a photo
+              <UploadCloud className="mb-1" />{uploading ? "Uploading…" : "Take a photo"}
               <span className="mt-1 text-[11px] text-slate-400">uses device camera</span>
             </button>
           </div>

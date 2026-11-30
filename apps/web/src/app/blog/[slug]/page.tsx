@@ -14,7 +14,7 @@ export const revalidate = 3600;
 type Params = { params: { slug: string } };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { data } = await supabasePublic().from("blog_posts").select("title,excerpt").eq("slug", params.slug).eq("published",true).single();
+  const { data } = await supabasePublic().from("blog_posts").select("title,excerpt").eq("slug", params.slug).eq("status","published").single();
   if (!data) return { title:"Post Not Found" };
   return {
     title: data.title,
@@ -27,14 +27,14 @@ export default async function BlogPostPage({ params }: Params) {
   const site = await getSiteSettings();
   const sb = supabasePublic();
   const { data: post } = await sb.from("blog_posts")
-    .select("*").eq("slug", params.slug).eq("published", true).single();
+    .select("*").eq("slug", params.slug).eq("status", "published").single();
   if (!post) notFound();
 
   // Related posts (same tags, limit 3)
   const tags = post.tags ?? [];
   const { data: related } = await sb.from("blog_posts")
     .select("id,title,slug,excerpt,cover_image,published_at,author_name,reading_time")
-    .eq("published", true).neq("id", post.id)
+    .eq("status", "published").neq("id", post.id)
     .overlaps("tags", tags.length ? tags : ["general"])
     .limit(3);
 

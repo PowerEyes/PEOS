@@ -7,6 +7,7 @@ body { @apply bg-canvas text-navy-900 antialiased; }
 .btn-gold { @apply bg-gold-600 text-white hover:bg-gold-700; }
 .btn-ghost { @apply border border-slate-200 bg-white text-navy-900 hover:bg-slate-50; }
 .card { @apply rounded-2xl border border-slate-100 bg-white shadow-[0_1px_2px_rgba(10,34,64,.04)]; }
+:focus-visible { outline: 2px solid theme("colors.gold.500"); outline-offset: 2px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 :focus-visible { outline: 2px solid theme("colors.gold.500"); outline-offset: 2px; }
 .btn:focus-visible, .field:focus-visible { outline: none; }

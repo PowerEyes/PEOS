@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Drawer, useToast } from "@poweros/ui";
 import { Glasses, Printer, Star, Trash2, UploadCloud, Plus } from "lucide-react";
-import { DETAIL_FIELDS, KINDS, dbError, discountPct, inr, marginPct, type Kind } from "@poweros/business-rules";
-import { supabaseBrowser } from "@/lib/supabase/client";
-import { imgUrl, shrink } from "@/lib/image";
+import { DETAIL_FIELDS, KINDS, discountPct, inr, marginPct, type Kind } from "@poweros/business-rules";
+import { imgUrl } from "@/lib/image";
+import { MAX_PRODUCT_IMAGES, uploadImages } from "@/lib/upload";
 import { adjustStock, createBrand, saveProduct, setReorder } from "./actions";
 
 const TABS = ["Basic", "Details", "Pricing", "Stock", "Website", "Images", "Display"] as const;
@@ -20,7 +20,7 @@ const L = ({ t, children }: { t: string; children: React.ReactNode }) => <label 
 export function ProductDrawer({ open, onClose, product, kind, brands, branches, gst, canSeeCost }: { canSeeCost: boolean; gst: boolean; open: boolean; onClose: () => void; product: any | null; kind: Kind; brands: any[]; branches: any[] }) {
   const router = useRouter(); const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null); const cameraRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Basic"); const [busy, setBusy] = useState(false); const [f, setF] = useState<any>({});
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Basic"); const [busy, setBusy] = useState(false); const [uploading, setUploading] = useState(false); const [f, setF] = useState<any>({});
   const [newBrand, setNewBrand] = useState(""); const [adj, setAdj] = useState<Record<string, { d: string; r: string }>>({});
   const [printAfter, setPrintAfter] = useState(true);
   useEffect(() => { if (!open) return; setTab("Basic"); setAdj({}); setPrintAfter(true);
@@ -40,14 +40,19 @@ export function ProductDrawer({ open, onClose, product, kind, brands, branches, 
     if (!product && printAfter && r.id) window.open(`/print/labels?ids=${r.id}&copies=1`, "_blank");
     toast(product ? "Product saved" : `Product ${r.ok} created`); router.refresh(); onClose(); }
   async function upload(files: FileList | null) {
-    if (!files) return; const sb = supabaseBrowser(); const { data: { user } } = await sb.auth.getUser(); const { data: p } = await sb.from("profiles").select("org_id").eq("id", user?.id ?? "").single(); const org = p?.org_id; const added: string[] = [];
-    for (const file of Array.from(files).slice(0, 10 - f.images.length)) {
-      if (!org) { toast("No organisation on your profile — can't upload.", "err"); return; }
-      const path = `${org}/${crypto.randomUUID()}.jpg`;
-      const { error } = await sb.storage.from("product-images").upload(path, await shrink(file, 1400), { contentType: "image/jpeg" });
-      error ? toast(dbError(error.message), "err") : added.push(path);
-    }
-    set({ images: [...f.images, ...added] }); }
+    if (!files?.length) return;
+    const current = f.images?.length ?? 0;
+    const room = MAX_PRODUCT_IMAGES - current;
+    if (room <= 0) return toast(`You can add up to ${MAX_PRODUCT_IMAGES} images. Remove one first.`, "err");
+    if (files.length > room) toast(`Only ${room} more image${room === 1 ? "" : "s"} can be added.`, "err");
+    setUploading(true);
+    try {
+      const added = await uploadImages(files, { bucket: "product-images", current, max: MAX_PRODUCT_IMAGES, maxEdge: 1400 });
+      set((x: any) => ({ ...x, images: [...(x.images ?? []), ...added].slice(0, MAX_PRODUCT_IMAGES) }));
+    } catch (e: any) {
+      toast(e?.message ?? "Upload failed. Please try again.", "err");
+    } finally { setUploading(false); }
+  }
   async function addBrand() { const r = await createBrand(newBrand); if (r.error) return toast(r.error, "err"); toast(`Brand ${r.ok} added`); setNewBrand(""); set({ brand_id: r.id }); router.refresh(); }
   async function apply(branch_id: string) { const a = adj[branch_id]; const r = await adjustStock({ product_id: product.id, branch_id, delta: Number(a?.d), reason: a?.r || "adjustment" });
     if (r.error) return toast(r.error, "err"); toast(r.ok!); setAdj((x) => ({ ...x, [branch_id]: { d: "", r: "adjustment" } })); router.refresh(); }
@@ -97,14 +102,15 @@ export function ProductDrawer({ open, onClose, product, kind, brands, branches, 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{([["featured", "Featured"], ["new_arrival", "New"], ["bestseller", "Best seller"]] as const).map(([key, lab]) => <Switch key={key} on={f[key]} set={(v) => set({ [key]: v })} label={lab} />)}</div>
           <L t={`Short description (${(f.short_desc ?? "").length}/200)`}><input className="field" maxLength={200} value={f.short_desc ?? ""} onChange={(e) => set({ short_desc: e.target.value })} /></L>
           <L t="Description"><textarea rows={5} maxLength={2000} className="field" value={f.description ?? ""} onChange={(e) => set({ description: e.target.value })} /></L></>}
-        {tab === "Images" && <><div className="grid grid-cols-3 gap-2">{(f.images ?? []).map((p: string, i: number) => <div key={p} className="group relative aspect-square overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-          <img src={imgUrl(p)} alt="" className="h-full w-full object-contain" />{i === 0 && <span className="absolute left-1 top-1 rounded-full bg-gold-500 px-2 py-0.5 text-[10px] text-white">Main</span>}
-          <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-white/90 p-1 opacity-0 transition group-hover:opacity-100 max-sm:opacity-100">
-            {i > 0 && <button title="Make main" onClick={() => set({ images: [p, ...f.images.filter((x: string) => x !== p)] })}><Star size={15} /></button>}<button title="Remove" onClick={() => set({ images: f.images.filter((x: string) => x !== p) })}><Trash2 size={15} className="text-rose-600" /></button></div></div>)}</div>
+        {tab === "Images" && <><div className="mb-1 flex items-center justify-between text-xs text-slate-500"><span>Product photos</span><span>{(f.images ?? []).length}/{MAX_PRODUCT_IMAGES}</span></div>
+          <div className="grid grid-cols-3 gap-2">{(f.images ?? []).map((p: string, i: number) => <div key={p} className="group relative aspect-square overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+            <img src={imgUrl(p)} alt="" className="h-full w-full object-contain" />{i === 0 && <span className="absolute left-1 top-1 rounded-full bg-gold-500 px-2 py-0.5 text-[10px] text-white">Main</span>}
+            <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-white/90 p-1 opacity-0 transition group-hover:opacity-100 max-sm:opacity-100">
+              {i > 0 && <button title="Make main" onClick={() => set({ images: [p, ...f.images.filter((x: string) => x !== p)] })}><Star size={15} /></button>}<button title="Remove" onClick={() => set({ images: f.images.filter((x: string) => x !== p) })}><Trash2 size={15} className="text-rose-600" /></button></div></div>)}</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <button type="button" onClick={() => fileRef.current?.click()} className="grid place-items-center rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 transition hover:bg-slate-50"><UploadCloud className="mb-1" />Add from gallery (JPG/PNG, up to 10)
-              <span className="mt-1 text-[11px] text-slate-400">auto-resized to 1400px</span></button>
-            <button type="button" onClick={() => cameraRef.current?.click()} className="grid place-items-center rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 transition hover:bg-slate-50"><UploadCloud className="mb-1" />Take a photo (camera)
+            <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()} className="grid place-items-center rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 transition hover:bg-slate-50 disabled:opacity-60"><UploadCloud className="mb-1" />{uploading ? "Uploading…" : `Add from gallery (max ${MAX_PRODUCT_IMAGES})`}
+              <span className="mt-1 text-[11px] text-slate-400">JPG/PNG · auto-resized to 1400px</span></button>
+            <button type="button" disabled={uploading} onClick={() => cameraRef.current?.click()} className="grid place-items-center rounded-2xl border-2 border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 transition hover:bg-slate-50 disabled:opacity-60"><UploadCloud className="mb-1" />{uploading ? "Uploading…" : "Take a photo (camera)"}
               <span className="mt-1 text-[11px] text-slate-400">uses device camera</span></button>
           </div>
           <input ref={fileRef} hidden type="file" accept="image/*" multiple onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />

@@ -1,6 +1,6 @@
 import { isPreviewRequest, supabaseFresh, supabasePreview } from "@/lib/supabase/server";
 import { getOrgId } from "@/lib/tenant";
-import { getStoreName } from "@/lib/site";
+import { getStoreName, type SiteSettings } from "@/lib/site";
 import { safeHref } from "@/lib/href";
 import {
   DEFAULT_ANNOUNCEMENT, DEFAULT_LOGO, DEFAULT_NAV, DEFAULT_FOOTER,
@@ -46,7 +46,7 @@ function parseMega(v: unknown): string[][] | undefined {
  * caller, so there is nothing to deduplicate, and a cache that outlives a
  * single render would serve the same staleness problem as Next's fetch cache.
  */
-export async function getSiteChrome(preview = isPreviewRequest()): Promise<SiteChrome> {
+export async function getSiteChrome(preview = isPreviewRequest(), site?: SiteSettings): Promise<SiteChrome> {
   const sb = preview ? supabasePreview() : supabaseFresh();
   // Service role ignores RLS — scope it to the current store when previewing.
   const orgId = preview ? await getOrgId() : null;
@@ -168,9 +168,15 @@ export async function getSiteChrome(preview = isPreviewRequest()): Promise<SiteC
     } catch { /* keep the footer as is */ }
   }
   const storeName = await getStoreName();
+  // Branding is the operator's Company → Branding logo URL. A Website Studio
+  // upload on the site_logo section wins; branding fills the gap when no CMS
+  // image has been uploaded.
+  const brandingLogo = site?.logoUrl?.trim() || "";
+  const logoImage = logo?.image || brandingLogo || null;
+  const logoImageAlt = logo?.imageAlt || (brandingLogo && !logo?.image ? storeName : null);
   return {
     announcement,
-    logo: logo ? { ...logo, title: logo.title || storeName } : null,
+    logo: logo ? { ...logo, title: logo.title || storeName, image: logoImage, imageAlt: logoImageAlt } : null,
     nav,
     footer: footer ? { ...footer, brand: { ...footer.brand, title: footer.brand.title || storeName } } : null,
     storeName,

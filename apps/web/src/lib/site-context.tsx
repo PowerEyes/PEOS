@@ -11,6 +11,7 @@ const DEFAULT_CONTEXT: SiteSettings = {
   whatsappNumber: "",
   instagram: "",
   analyticsId: "",
+  logoUrl: "",
   phones: [],
   hours: "",
   deliveryFee: 99,

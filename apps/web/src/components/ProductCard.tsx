@@ -1,17 +1,25 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Heart } from "lucide-react";
+import { BarChart3, Eye, Heart } from "lucide-react";
 import { useToast } from "@poweros/ui";
 import { disc, imgUrl, inr, type Product } from "@/lib/types";
 import { useWishlist } from "@/lib/wishlist";
+import { getCompareIds, toggleCompare } from "./CompareBar";
 import { SizeGuide } from "./SizeGuide";
 
-export function ProductCard({ p }: { p: Product }) {
+export function ProductCard({ p, onQuickView }: { p: Product; onQuickView?: (id: string) => void }) {
   const [img,setImg]=useState(0);
+  const [compared, setCompared] = useState(false);
   const toast = useToast();
   const { has, toggle } = useWishlist();
   const liked = has(p.id);
+  useEffect(() => {
+    const sync = () => setCompared(getCompareIds().includes(p.id));
+    sync();
+    window.addEventListener("pe_compare_update", sync);
+    return () => window.removeEventListener("pe_compare_update", sync);
+  }, [p.id]);
   const d=disc(p.mrp,p.selling_price); const url=imgUrl(p.images?.[img]);
   // Urgency labels (migration 0022 adds these columns; hidden until then).
   const stock = typeof p.stock_qty === "number" ? p.stock_qty : null;
@@ -31,9 +39,23 @@ export function ProductCard({ p }: { p: Product }) {
           {p.images.length>1&&<div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1 opacity-0 group-hover:opacity-100 transition">{p.images.slice(0,4).map((_,i)=><button key={i} onClick={e=>{e.preventDefault();setImg(i);}} className={`h-1.5 w-1.5 rounded-full transition ${i===img?"bg-navy-800":"bg-slate-300"}`}/>)}</div>}
         </div>
       </a>
-      <button onClick={()=>{ toggle(p.id); toast(liked ? "Removed from wishlist" : "Saved to wishlist"); }} className="absolute right-2.5 top-2.5 sm:right-3 sm:top-3 z-10 grid h-8 w-8 place-items-center rounded-full bg-white shadow-md transition hover:scale-110 active:scale-95" aria-label={liked ? "Remove from wishlist" : "Add to wishlist"}>
-        <Heart size={15} className={liked?"fill-rose-500 text-rose-500":"text-slate-400"}/>
-      </button>
+      <div className="absolute right-2.5 top-2.5 sm:right-3 sm:top-3 z-10 flex flex-col gap-1.5">
+        <button onClick={()=>{ toggle(p.id); toast(liked ? "Removed from wishlist" : "Saved to wishlist"); }} className="grid h-8 w-8 place-items-center rounded-full bg-white shadow-md transition hover:scale-110 active:scale-95" aria-label={liked ? "Remove from wishlist" : "Add to wishlist"}>
+          <Heart size={15} className={liked?"fill-rose-500 text-rose-500":"text-slate-400"}/>
+        </button>
+        {onQuickView && (
+          <button onClick={() => onQuickView(p.id)} aria-label={`Quick view ${p.brand} ${p.model}`}
+            className="grid h-8 w-8 place-items-center rounded-full bg-white shadow-md transition hover:scale-110 active:scale-95">
+            <Eye size={15} className="text-slate-500"/>
+          </button>)}
+        <button onClick={() => {
+          if (!compared && getCompareIds().length >= 3) { toast("You can compare up to 3 products at a time.", "err"); return; }
+          toast(toggleCompare(p.id) ? "Added to compare" : "Removed from compare");
+        }} aria-pressed={compared} aria-label={compared ? `Remove ${p.model} from compare` : `Add ${p.model} to compare`}
+          className={`grid h-8 w-8 place-items-center rounded-full shadow-md transition hover:scale-110 active:scale-95 ${compared ? "bg-navy-800 text-white" : "bg-white text-slate-500"}`}>
+          <BarChart3 size={15}/>
+        </button>
+      </div>
       <div className="flex flex-col flex-1 p-3">
         <p className="text-xs text-slate-500 truncate">{p.brand}</p>
         <p className="font-semibold text-sm leading-tight truncate">{p.model}</p>

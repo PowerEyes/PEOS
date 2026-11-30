@@ -2,7 +2,7 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Drawer, Modal, Pill, useToast } from "@poweros/ui";
+import { ConfirmDialog, Drawer, Modal, Pill, useConfirm, useToast } from "@poweros/ui";
 import { Plus, Search, Filter, Download, Pencil, Trash2, CheckCircle2, IndianRupee, FileText, TrendingUp, AlertTriangle, ChevronDown, ChevronRight, X, ReceiptText, Building2, Calendar, CreditCard } from "lucide-react";
 import { upsertInvoice, markPaid, deleteInvoice, claimITC, createSupplier, updateSupplier, receiveStock } from "./actions";
 
@@ -295,13 +295,15 @@ function InvoiceDrawer({ inv, suppliers, branches, products, onClose }: { inv: a
 export function PurchaseInvoicesView({ invoices, suppliers, branches, products, itcSummary }: {
   invoices: any[]; suppliers: any[]; branches: any[]; products: any[]; itcSummary: any[];
 }) {
-  const router = useRouter(); const toast = useToast();
+  const router = useRouter(); const toast = useToast(); const confirm = useConfirm();
   const [search, setSearch] = useState(""); const [statusFilter, setStatusFilter] = useState("all"); const [tab, setTab] = useState<"invoices"|"suppliers">("invoices");
   const [drawerInv, setDrawerInv] = useState<any|null|"new">(null);
   const [payInv, setPayInv] = useState<any|null>(null);
   const [supEdit, setSupEdit] = useState<any|null>(null);
   const [expandedInv, setExpandedInv] = useState<string|null>(null);
   const [busy, setBusy] = useState<string|null>(null);
+  const [claimId, setClaimId] = useState<string|null>(null);
+  const [claimPeriod, setClaimPeriod] = useState(() => new Date().toISOString().slice(0, 7));
 
   const currentPeriod = new Date().toISOString().slice(0,7);
   const currentITC = itcSummary.find(s=>s.period===currentPeriod);
@@ -322,13 +324,17 @@ export function PurchaseInvoicesView({ invoices, suppliers, branches, products, 
   }),{grand:0,paid:0,cgst:0,sgst:0,igst:0,itc:0});
 
   async function doDelete(id:string,no:string) {
-    if (!confirm(`Delete invoice ${no}? This cannot be undone.`)) return;
+    if (!(await confirm({ title: "Delete invoice?", description: `Invoice ${no} will be permanently removed.`, confirmLabel: "Delete invoice" }))) return;
     setBusy(id); const r=await deleteInvoice(id); setBusy(null);
     r.error?toast(r.error,"err"):(toast(r.ok!),router.refresh());
   }
   async function doClaim(id:string) {
-    const period = prompt("Enter claim period (YYYY-MM):", currentPeriod); if (!period) return;
-    const r=await claimITC(id,period); r.error?toast(r.error,"err"):toast(r.ok!);
+    setClaimPeriod(new Date().toISOString().slice(0,7)); setClaimId(id);
+  }
+  async function submitClaim() {
+    if (!claimId || !/^\d{4}-\d{2}$/.test(claimPeriod)) { toast("Enter the claim period as YYYY-MM.", "err"); return; }
+    const r=await claimITC(claimId,claimPeriod); setClaimId(null);
+    r.error?toast(r.error,"err"):toast(r.ok!);
     router.refresh();
   }
 
@@ -559,5 +565,28 @@ export function PurchaseInvoicesView({ invoices, suppliers, branches, products, 
 
       {/* Pay modal */}
       {payInv&&<PayModal inv={payInv} onClose={()=>setPayInv(null)}/>}
+
+      <ConfirmDialog
+        open={Boolean(claimId)}
+        title="Claim input tax credit"
+        description="Enter the period this ITC should be claimed in."
+        confirmLabel="Claim ITC"
+        tone="primary"
+        onConfirm={submitClaim}
+        onClose={() => setClaimId(null)}
+      >
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium text-slate-700">Claim period</span>
+          <input
+            className="field font-mono"
+            value={claimPeriod}
+            onChange={(event) => setClaimPeriod(event.target.value)}
+            placeholder="YYYY-MM"
+            pattern="\d{4}-\d{2}"
+            maxLength={7}
+          />
+          <span className="text-xs text-slate-500">Use the month the credit is being claimed, e.g. 2026-11.</span>
+        </label>
+      </ConfirmDialog>
     </div>);
 }

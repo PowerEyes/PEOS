@@ -6,7 +6,7 @@ import { waHref } from "@/lib/wa";
 export function EyeTestBooking({ cfg, branches }: { cfg: any; branches: string[] }) {
   const TYPES: string[] = cfg.types ?? []; const TIMES: string[] = cfg.times ?? []; const closed: number[] = cfg.closed_weekdays ?? [];
   const { whatsappNumber } = useSite();
-  const [branch,setBranch]=useState(""); const [type,setType]=useState(""); const [date,setDate]=useState(""); const [time,setTime]=useState(""); const [name,setName]=useState(""); const [phone,setPhone]=useState(""); const [done,setDone]=useState(false);
+  const [branch,setBranch]=useState(""); const [type,setType]=useState(""); const [date,setDate]=useState(""); const [dateError,setDateError]=useState(""); const [time,setTime]=useState(""); const [name,setName]=useState(""); const [phone,setPhone]=useState(""); const [done,setDone]=useState(false);
   function submit() {
     if (!branch||!type||!date||!time||!name||!phone) return;
     const msg=`Hello, I'd like to book a ${type} at ${branch} on ${new Date(date).toLocaleDateString("en-IN",{dateStyle:"long"})} at ${time}.\nName: ${name}\nPhone: ${phone}`;
@@ -21,7 +21,18 @@ export function EyeTestBooking({ cfg, branches }: { cfg: any; branches: string[]
       <div><p className="mb-2 flex items-center gap-2 text-sm font-semibold text-navy-700"><Calendar size={15}/>Appointment type</p>
         <div className="grid gap-2">{TYPES.map(t=><button key={t} onClick={()=>setType(t)} className={`rounded-xl border-2 px-4 py-2.5 text-left text-sm transition ${type===t?"border-gold-500 bg-amber-50":"border-slate-100 hover:border-slate-300"}`}>{t}</button>)}</div></div>
       <div><p className="mb-2 flex items-center gap-2 text-sm font-semibold text-navy-700"><Calendar size={15}/>Date</p>
-        <input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>{ if (closed.includes(new Date(e.target.value).getDay())) { alert("We are closed on that day. Please pick another date."); return; } setDate(e.target.value); }} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-navy-700"/></div>
+        <input type="date" min={new Date().toISOString().slice(0,10)} value={date} aria-invalid={!!dateError}
+          onChange={e=>{
+            const next=e.target.value;
+            if (!next) { setDate(""); setTime(""); setDateError(""); return; }
+            // Parse in local time so the weekday matches the date the user picked.
+            if (closed.includes(new Date(`${next}T00:00:00`).getDay())) {
+              setDate(""); setTime(""); setDateError("We are closed on that day. Please pick another date.");
+              return;
+            }
+            setDateError(""); setDate(next);
+          }} className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-navy-700 ${dateError ? "border-rose-400" : "border-slate-200"}`}/>
+        {dateError && <p role="alert" className="mt-2 text-xs font-medium text-rose-600">{dateError}</p>}</div>
       {date&&<div><p className="mb-2 flex items-center gap-2 text-sm font-semibold text-navy-700"><Clock size={15}/>Time</p>
         <div className="flex flex-wrap gap-2">{TIMES.map(t=><button key={t} onClick={()=>setTime(t)} className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${time===t?"border-gold-500 bg-amber-50 text-gold-700":"border-slate-200 hover:border-navy-700"}`}>{t}</button>)}</div></div>}
       <div className="grid gap-3 sm:grid-cols-2">

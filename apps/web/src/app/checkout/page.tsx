@@ -63,6 +63,7 @@ export default function CheckoutPage() {
   const [loadedFromProfile, setLoadedFromProfile] = useState(false);
   const [payMethod, setPayMethod] = useState<"razorpay" | "cod">("razorpay");
   const [busy, setBusy] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
   const [orderId, setOrderId] = useState("");
   const [hadRx, setHadRx] = useState(false);
   const [track, setTrack] = useState<any>(null);
@@ -223,6 +224,7 @@ export default function CheckoutPage() {
 
   async function placeOrder() {
     setBusy(true);
+    setPayError(null);
     setHadRx(state.items.some((i) => !!i.lensPackageId));
     if (payMethod === "razorpay") {
       // Load Razorpay SDK
@@ -237,9 +239,7 @@ export default function CheckoutPage() {
         });
         if (!okSdk) {
           s.remove();
-          alert(
-            "Could not load the payment window. Check your connection and try again.",
-          );
+          setPayError("Could not load the payment window. Check your connection and try again.");
           setBusy(false);
           return;
         }
@@ -258,7 +258,7 @@ export default function CheckoutPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "Payment failed. Try again.");
+        setPayError(data.error || "Payment failed. Try again.");
         setBusy(false);
         return;
       }
@@ -283,7 +283,7 @@ export default function CheckoutPage() {
             clear();
             setStep("success");
           } else {
-            alert(cd.error || "Order confirmation failed. Please contact us via WhatsApp.");
+            setPayError(cd.error || "Order confirmation failed. Please contact us via WhatsApp.");
             setBusy(false);
           }
         },
@@ -306,7 +306,7 @@ export default function CheckoutPage() {
       });
       const quote = await res.json();
       if (!res.ok) {
-        alert(quote.error || "Could not verify your order total.");
+        setPayError(quote.error || "Could not verify your order total.");
         setBusy(false);
         return;
       }
@@ -326,7 +326,7 @@ export default function CheckoutPage() {
         clear();
         setStep("success");
       } else {
-        alert(cd.error || "Failed to place order. Contact us on WhatsApp.");
+        setPayError(cd.error || "Failed to place order. Contact us on WhatsApp.");
         setBusy(false);
       }
     }
@@ -667,6 +667,15 @@ export default function CheckoutPage() {
                   <span>{money(total + shippingFee)}</span>
                 </div>
               </div>
+              {payError && (
+                <div role="alert" aria-live="assertive"
+                  className="mb-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">
+                  <span aria-hidden="true">⚠️</span>
+                  <span className="min-w-0 flex-1">{payError}</span>
+                  <button type="button" onClick={() => setPayError(null)} aria-label="Dismiss error"
+                    className="shrink-0 rounded px-1 text-rose-500 hover:text-rose-700">×</button>
+                </div>
+              )}
               <button
                 onClick={placeOrder}
                 disabled={busy || !addr.name || !addr.phone}

@@ -7,8 +7,9 @@ import Script from "next/script";
 import "./globals.css";
 import { CompareBar } from "@/components/CompareBar";
 import { ExitIntentPopup } from "@/components/ExitIntentPopup";
+import { MotionPreferences } from "@/components/motion-preferences";
 import { CartProvider } from "@/lib/cart";
-import { ToastProvider } from "@poweros/ui";
+import { ConfirmProvider, ToastProvider } from "@poweros/ui";
 import { getSiteSettings } from "@/lib/site";
 import { SiteProvider } from "@/lib/site-context";
 import { ChromeProvider } from "@/components/chrome";
@@ -47,7 +48,8 @@ async function getExitOffer() {
 }
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const exitOffer = await getExitOffer();
-  const [site, chrome] = await Promise.all([getSiteSettings(), getSiteChrome()]);
+  const site = await getSiteSettings();
+  const chrome = await getSiteChrome(undefined, site);
   const analyticsId = site.analyticsId.trim();
   const isGA = /^G-[A-Z0-9]+$/i.test(analyticsId);
   return (
@@ -57,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet" />
       </head>
       <body className="bg-canvas antialiased font-sans">
+        <MotionPreferences>
         {analyticsId && (isGA ? (
           <>
             <Script src={`https://www.googletagmanager.com/gtag/js?id=${analyticsId}`} strategy="afterInteractive" />
@@ -69,14 +72,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <SiteProvider value={site}>
             <CartProvider>
               <ToastProvider>
-                {children}
-                {/* Global floating UI — rendered on every page */}
-                <CompareBar />
-                <ExitIntentPopup offer={exitOffer} />
+                <ConfirmProvider>
+                  {children}
+                  {/* Global floating UI — rendered on every page */}
+                  <CompareBar />
+                  <ExitIntentPopup offer={exitOffer} />
+                </ConfirmProvider>
               </ToastProvider>
             </CartProvider>
           </SiteProvider>
         </ChromeProvider>
+        </MotionPreferences>
       </body>
     </html>
   );

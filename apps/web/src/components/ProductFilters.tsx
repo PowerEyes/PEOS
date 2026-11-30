@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { SlidersHorizontal, X, Check, ArrowUpDown } from "lucide-react";
 import { inr } from "@/lib/types";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import type { Facet } from "@/lib/facets";
 
 const SORTS: [string, string][] = [["", "Recommended"], ["new", "New arrivals"], ["price_asc", "Price: low to high"], ["price_desc", "Price: high to low"], ["discount", "Biggest discount"]];
@@ -13,6 +14,8 @@ const norm = (s: string) => s.toLowerCase().replace(/[-_]+/g, " ").trim();
 export function ProductFilters({ facets, bounds, total, shown }: { facets: Facet[]; bounds: { min: number; max: number }; total: number; shown: number }) {
   const router = useRouter(), pathname = usePathname(), sp = useSearchParams();
   const [open, setOpen] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(open, () => setOpen(false), sheetRef);
   const [lo, setLo] = useState(Number(sp.get("min")) || bounds.min);
   const [hi, setHi] = useState(Number(sp.get("max")) || bounds.max);
   const step = bounds.max - bounds.min > 8000 ? 100 : 50;
@@ -157,8 +160,9 @@ export function ProductFilters({ facets, bounds, total, shown }: { facets: Facet
       <AnimatePresence>{open && (
         <div className="fixed inset-0 z-[60] lg:hidden">
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} className="absolute inset-0 bg-navy-900/50 backdrop-blur-sm" />
-          <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 30, stiffness: 320 }}
-            className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-3xl bg-white shadow-2xl">
+          <motion.div ref={sheetRef} role="dialog" aria-modal="true" aria-label="Product filters" tabIndex={-1}
+            initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ type: "spring", damping: 30, stiffness: 320 }}
+            className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-3xl bg-white shadow-2xl outline-none">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <span className="font-bold text-navy-900">Filters {n > 0 && `(${n})`}</span>
               <button onClick={() => setOpen(false)} aria-label="Close filters" className="rounded-full bg-slate-100 p-2"><X size={16} /></button>

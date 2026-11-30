@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Drawer, Modal, Pill, useToast } from "@poweros/ui";
+import { Drawer, Modal, Pill, useConfirm, useToast } from "@poweros/ui";
 import { CheckCircle2, Plus, Printer, Search, ShoppingCart, Ban, ArrowRightLeft, Wallet } from "lucide-react";
 import { fmt, inr } from "@poweros/business-rules";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -17,7 +17,7 @@ const label = (s: string) => s.replace("_", " ");
 const WA_DEFAULT: Record<string, string> = { draft: "order_confirmed", sent: "order_confirmed", converted: "order_confirmed", lab_pending: "order_in_progress", in_workshop: "order_in_progress", qc: "order_qc", ready: "order_ready", delivered: "order_delivered", cancelled: "order_cancelled" };
 
 function Detail({ id, onClose, onConvert }: { id: string | null; onClose: () => void; onConvert: (d: any) => void }) {
-  const router = useRouter(); const toast = useToast(); const [d, setD] = useState<any>(null); const [tick, setTick] = useState(0); const [payOpen, setPayOpen] = useState(false);
+  const router = useRouter(); const toast = useToast(); const confirm = useConfirm(); const [d, setD] = useState<any>(null); const [tick, setTick] = useState(0); const [payOpen, setPayOpen] = useState(false);
   const [pay, setPay] = useState({ amount: "", method: "cash", reference: "" }); const [busy, setBusy] = useState(false);
   const [events, setEvents] = useState<any[]>([]); const [rxImg, setRxImg] = useState("");
   useEffect(() => { if (!id) { setD(null); setEvents([]); setRxImg(""); return; }
@@ -97,7 +97,7 @@ function Detail({ id, onClose, onConvert }: { id: string | null; onClose: () => 
         {d.kind === "order" && bal > 0 && d.status !== "cancelled" && <button onClick={() => { setPay({ amount: String(bal), method: "cash", reference: "" }); setPayOpen(true); }} className="btn btn-gold w-full"><Wallet size={16} />Add payment</button>}
         {d.kind === "order" && d.status === "ready" && <button disabled={busy} onClick={() => run(() => deliverOrder(d.id))} className="btn btn-ghost w-full"><CheckCircle2 size={16} />Mark delivered</button>}
         {d.kind === "order" && !["cancelled"].includes(d.status) && <a href={`/finance?cn=${d.id}`} className="btn btn-ghost w-full text-rose-600 text-sm" onClick={() => onClose()}>Issue credit note / return</a>}
-        {d.kind === "order" && ["lab_pending", "ready"].includes(d.status) && <button disabled={busy} onClick={() => confirm("Cancel this order and return the stock?") && run(() => cancelOrder(d.id))} className="btn btn-ghost w-full text-rose-600"><Ban size={16} />Cancel order</button>}
+        {d.kind === "order" && ["lab_pending", "ready"].includes(d.status) && <button disabled={busy} onClick={() => void (async () => { if (await confirm({ title: "Cancel order?", description: "The reserved stock will be returned to inventory.", confirmLabel: "Cancel order" })) run(() => cancelOrder(d.id)); })()} className="btn btn-ghost w-full text-rose-600"><Ban size={16} />Cancel order</button>}
         {d.kind === "quotation" && ["draft", "sent"].includes(d.status) && (status === "expired" ? <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">This quotation has expired. Create a fresh one with current prices.</p> : <button onClick={() => onConvert(d)} className="btn btn-gold w-full"><ArrowRightLeft size={16} />Convert to order</button>)}
       </div></div></Modal>
     <Drawer open={payOpen} onClose={() => setPayOpen(false)} title="Add payment" subtitle={`${d.code} | balance ${inr(bal)}`} footer={<><button onClick={() => setPayOpen(false)} className="btn btn-ghost">Cancel</button>

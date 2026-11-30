@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Camera, FileText, Pencil, Sparkles, UploadCloud, Check, ScanLine, AlertCircle, ShieldCheck, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { inr } from "@/lib/types";
 import { useCart } from "@/lib/cart";
 import {
@@ -143,6 +144,8 @@ function RxForm({
 
 export function LensConfigurator({ open, onClose, product }: { open: boolean; onClose: () => void; product?: any }) {
   const { add } = useCart();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(open, onClose, panelRef);
   const [step, setStep] = useState(0);
   const [usage, setUsage] = useState("");
   const [usageOptions, setUsageOptions] = useState<LensUsage[]>(FALLBACK_LENS_USAGE);
@@ -729,7 +732,8 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
         <div className="fixed inset-0 z-50">
           <motion.div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
           <div className="absolute inset-0 flex items-end justify-center sm:items-center sm:p-4">
-            <motion.div className="relative flex h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl"
+            <motion.div ref={panelRef} role="dialog" aria-modal="true" aria-label="Choose lenses" tabIndex={-1}
+              className="relative flex h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl outline-none sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl"
               initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={{ type: "spring", damping: 28, stiffness: 320 }}>
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
                 <div className="flex min-w-0 items-center gap-2 pr-2">
