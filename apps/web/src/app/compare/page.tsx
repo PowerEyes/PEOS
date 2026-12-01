@@ -5,6 +5,7 @@ import { imgUrl, inr, disc } from "@/lib/types";
 import { Check, X, ChevronLeft } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { StoreImage } from "@/components/StoreImage";
 
 export const metadata = { title: "Compare Frames " };
 
@@ -58,7 +59,7 @@ export default async function ComparePage({ searchParams }: { searchParams: { id
                       <th key={p.id} className="px-4 py-4 text-center">
                         <div className="flex flex-col items-center gap-2">
                           <div className="h-24 w-24 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center overflow-hidden mx-auto">
-                            {p.images?.[0] ? <img src={imgUrl(p.images[0])!} alt={p.model} className="h-full w-full object-contain p-2"/> : <span className="text-3xl">👓</span>}
+                            {p.images?.[0] ? <StoreImage src={imgUrl(p.images[0])!} alt={p.model} width={192} height={192} sizes="96px" className="h-full w-full object-contain p-2"/> : <span className="text-3xl">👓</span>}
                           </div>
                           <div>
                             <p className="text-xs text-slate-500">{p.brand}</p>

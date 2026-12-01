@@ -7,6 +7,7 @@ import { Footer } from "@/components/Footer";
 import { useCart } from "@/lib/cart";
 import { imgUrl, inr } from "@/lib/types";
 import { CartSkeleton } from "@/components/Skeletons";
+import { StoreImage } from "@/components/StoreImage";
 import { useToast } from "@poweros/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useSite } from "@/lib/site-context";
@@ -149,7 +150,7 @@ export default function CartPage() {
               {state.items.map(item => (
                 <motion.div key={item.id} layout initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,x:-40}} className="card flex gap-3 sm:gap-4 p-3 sm:p-4 items-start">
                   <div className="h-20 w-20 sm:h-24 sm:w-24 shrink-0 rounded-xl bg-gradient-to-br from-slate-50 to-white border border-slate-100 flex items-center justify-center overflow-hidden">
-                    {item.image ? <img src={imgUrl(item.image)!} alt="" className="h-full w-full object-contain p-2"/> : <span className="text-3xl">👓</span>}
+                    {item.image ? <StoreImage src={imgUrl(item.image)!} alt="" width={192} height={192} sizes="96px" className="h-full w-full object-contain p-2"/> : <span className="text-3xl">👓</span>}
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs text-slate-500 truncate">{item.brand}</p>

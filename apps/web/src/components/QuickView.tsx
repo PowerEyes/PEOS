@@ -7,6 +7,7 @@ import { useToast } from "@poweros/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { useWishlist } from "@/lib/wishlist";
+import { StoreImage } from "./StoreImage";
 import { LensConfigurator } from "./LensConfigurator";
 import { imgUrl, inr, disc } from "@/lib/types";
 
@@ -87,7 +88,7 @@ export function QuickView({ productId, onClose }: Props) {
                     {product.images.map((im: string, i: number) => (
                       <button key={i} onClick={() => setImgIdx(i)}
                         className={`h-14 w-14 shrink-0 rounded-lg border-2 overflow-hidden transition ${imgIdx===i?"border-navy-700":"border-slate-100"}`}>
-                        <img src={imgUrl(im)!} alt="" className="h-full w-full object-contain p-1"/>
+                        <StoreImage src={imgUrl(im)!} alt="" width={120} height={120} sizes="56px" className="h-full w-full object-contain p-1"/>
                       </button>))}
                   </div>)}
 

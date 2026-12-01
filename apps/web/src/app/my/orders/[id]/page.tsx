@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { serviceDb } from "@/lib/tenant";
 import { PortalLayout } from "@/components/PortalLayout";
 import { LiveRefresh } from "@/components/LiveRefresh";
+import { StoreImage } from "@/components/StoreImage";
 import { ChevronLeft, Package, MapPin, CreditCard, Phone, Check, Clock, Truck, Star } from "lucide-react";
 import { getSiteSettings } from "@/lib/site";
 import { waHref } from "@/lib/wa";
@@ -221,7 +222,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                 {rxPhotoUrl ? (
                   <>
                     <a href={rxPhotoUrl} target="_blank" rel="noreferrer" className="shrink-0">
-                      <img src={rxPhotoUrl} alt="Prescription hard copy" className="h-20 w-20 rounded-xl border border-slate-200 bg-white object-cover" />
+                      <StoreImage src={rxPhotoUrl} alt="Prescription hard copy" width={160} height={160} sizes="80px" className="h-20 w-20 rounded-xl border border-slate-200 bg-white object-cover" />
                     </a>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-emerald-700">Hard copy attached</p>

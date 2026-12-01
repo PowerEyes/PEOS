@@ -5,6 +5,7 @@ import Link from "next/link";
 import { imgUrl, inr } from "@/lib/types";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { Clock } from "lucide-react";
+import { StoreImage } from "./StoreImage";
 
 const KEY = "pe_recently_viewed";
 const MAX = 10;
@@ -49,7 +50,7 @@ export function RecentlyViewed({ excludeId }: { excludeId?: string }) {
             className="group rounded-xl bg-white border border-slate-100 shadow-sm overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition">
             <div className="aspect-square bg-slate-50 flex items-center justify-center overflow-hidden">
               {p.images?.[0]
-                ? <img src={imgUrl(p.images[0])!} alt={p.model} className="h-full w-full object-contain p-3 group-hover:scale-105 transition duration-300"/>
+                ? <StoreImage src={imgUrl(p.images[0])!} alt={p.model} width={400} height={400} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw" className="h-full w-full object-contain p-3 group-hover:scale-105 transition duration-300"/>
                 : <span className="text-3xl">👓</span>}
             </div>
             <div className="p-2.5">

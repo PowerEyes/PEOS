@@ -11,6 +11,7 @@ import { useChrome } from "@/components/chrome";
 import { DEFAULT_NAV, DEFAULT_ANNOUNCEMENT, DEFAULT_LOGO, type NavItem } from "@/lib/chrome-data";
 import { siteImgUrl } from "@/lib/types";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
+import { StoreImage } from "./StoreImage";
 import { useSite } from "@/lib/site-context";
 import { waHref } from "@/lib/wa";
 
@@ -138,7 +139,7 @@ export function Header({ portal = false }: { portal?: boolean }) {
         {logo && (
         <Link href="/" className="flex shrink-0 items-center gap-2">
           {logo.image
-            ? <img src={siteImgUrl(logo.image)!} alt={logo.imageAlt || logo.title} className="h-10 w-10 shrink-0 rounded-full object-cover"/>
+            ? <StoreImage src={siteImgUrl(logo.image)!} alt={logo.imageAlt || logo.title} width={80} height={80} sizes="40px" priority className="h-10 w-10 shrink-0 rounded-full object-cover"/>
             : <div className="grid h-10 w-10 place-items-center rounded-full bg-navy-900 text-white font-bold text-lg select-none">{logo.icon}</div>}
           <div className="block">
             <p className="font-extrabold text-navy-900 text-sm sm:text-base leading-tight">{logo.title}{logo.badge ? <> <span className="text-gold-500">{logo.badge}</span></> : null}</p>
@@ -181,7 +182,7 @@ export function Header({ portal = false }: { portal?: boolean }) {
                       onClick={() => setSearchFocus(false)}
                       className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition border-b border-slate-50 last:border-0">
                       <div className="h-12 w-12 shrink-0 rounded-lg bg-slate-100 flex items-center justify-center overflow-hidden border border-slate-100">
-                        {img ? <img src={img} alt="" className="h-full w-full object-contain p-1"/> : <span className="text-xl">👓</span>}
+                        {img ? <StoreImage src={img} alt="" width={96} height={96} sizes="48px" className="h-full w-full object-contain p-1"/> : <span className="text-xl">👓</span>}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-navy-900 truncate">{s.brand} {s.model}</p>

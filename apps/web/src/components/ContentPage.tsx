@@ -8,6 +8,7 @@ import { getPage } from "@/lib/pages";
 import { getSiteSettings } from "@/lib/site";
 import { waHref } from "@/lib/wa";
 import { siteImgUrl } from "@/lib/types";
+import { StoreImage } from "@/components/StoreImage";
 
 /** Policy / FAQ style page rendered 100% from site_pages (ERP > Website > Pages & Guides). */
 export async function ContentPage({ slug }: { slug: string }) {
@@ -16,7 +17,7 @@ export async function ContentPage({ slug }: { slug: string }) {
   const wa = waHref(site.whatsappNumber);
   return (<div className="min-h-screen bg-slate-50"><Header /><Breadcrumb strip items={[{ label: p.title }]} />
     <section className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-navy-700 px-4 py-12 text-center text-white sm:py-16">
-      {img && <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
+      {img && <StoreImage src={img} alt="" width={1600} height={500} sizes="100vw" className="absolute inset-0 h-full w-full object-cover opacity-25" />}
       <div className="relative mx-auto max-w-2xl"><h1 className="font-display text-3xl font-bold sm:text-4xl">{p.title}</h1>{p.subtitle && <p className="mt-2 text-slate-200">{p.subtitle}</p>}</div></section>
     <div className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6 sm:py-12">
       {b.callout && <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-5 text-center"><p className="text-lg font-bold text-emerald-800">{b.callout.title}</p><p className="mt-1 text-sm text-emerald-700">{b.callout.text}</p></div>}

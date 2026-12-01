@@ -7,6 +7,7 @@ import { disc, imgUrl, inr, type Product } from "@/lib/types";
 import { useWishlist } from "@/lib/wishlist";
 import { getCompareIds, toggleCompare } from "./CompareBar";
 import { SizeGuide } from "./SizeGuide";
+import { StoreImage } from "./StoreImage";
 
 export function ProductCard({ p, onQuickView }: { p: Product; onQuickView?: (id: string) => void }) {
   const [img,setImg]=useState(0);
@@ -28,7 +29,7 @@ export function ProductCard({ p, onQuickView }: { p: Product; onQuickView?: (id:
     <motion.div whileHover={{ y: -4 }} transition={{ type:"spring",damping:20,stiffness:300 }} className="group relative flex flex-col bg-white rounded-2xl shadow-[0_2px_8px_rgba(10,34,64,.08)] overflow-hidden">
       <a href={`/product/${p.id}`} rel="noopener" className="block" aria-label={`${p.brand} ${p.model}`}>
         <div className="relative bg-gradient-to-br from-slate-50 to-white aspect-[4/3] overflow-hidden">
-          {url ? <img src={url} alt={`${p.brand} ${p.model}`} className="h-full w-full object-contain p-4 transition duration-300 group-hover:scale-105" loading="lazy" />
+          {url ? <StoreImage src={url} alt={`${p.brand} ${p.model}`} width={800} height={600} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="h-full w-full object-contain p-4 transition duration-300 group-hover:scale-105" />
             : <div className="flex h-full items-center justify-center"><span className="text-slate-300 text-4xl">👓</span></div>}
           {/* Badges on top-left (stacked, no collision with wishlist) */}
           <div className="absolute left-2.5 top-2.5 sm:left-3 sm:top-3 z-10 flex flex-col gap-1 items-start pointer-events-none">

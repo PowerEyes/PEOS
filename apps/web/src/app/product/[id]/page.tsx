@@ -13,6 +13,7 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { Lightbox } from "@/components/Lightbox";
 import { ProductPageSkeleton } from "@/components/Skeletons";
 import { SizeGuide } from "@/components/SizeGuide";
+import { StoreImage } from "@/components/StoreImage";
 import { useWishlist } from "@/lib/wishlist";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { Star, Heart, X } from "lucide-react";
@@ -151,7 +152,7 @@ export default function ProductPage({ params }: Params) {
             <div className="relative aspect-square rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden flex items-center justify-center">
               {url
                 ? <button type="button" onClick={()=>setLb(true)} aria-label="Zoom image" className="group relative flex h-full w-full items-center justify-center">
-                    <img src={url} alt={product.model} className="max-h-80 max-w-full object-contain p-8 transition duration-300 group-hover:scale-[1.03]"/>
+                    <StoreImage src={url} alt={product.model} width={800} height={800} priority sizes="(max-width: 1024px) 100vw, 50vw" className="max-h-80 max-w-full object-contain p-8 transition duration-300 group-hover:scale-[1.03]"/>
                     <span className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm opacity-0 transition group-hover:opacity-100">🔍 Click to zoom</span>
                   </button>
                 : <span className="text-8xl">👓</span>}
@@ -165,7 +166,7 @@ export default function ProductPage({ params }: Params) {
                 {product.images.map((img:string,i:number) => (
                   <button key={i} onClick={()=>setImgIdx(i)}
                     className={`h-16 w-16 shrink-0 rounded-xl border-2 overflow-hidden transition ${imgIdx===i?"border-navy-700":"border-slate-100 hover:border-slate-300"}`}>
-                    <img src={imgUrl(img)!} alt="" className="h-full w-full object-contain p-1"/>
+                    <StoreImage src={imgUrl(img)!} alt="" width={120} height={120} sizes="64px" className="h-full w-full object-contain p-1"/>
                   </button>))}
               </div>)}
           </div>
@@ -271,7 +272,7 @@ export default function ProductPage({ params }: Params) {
                 <a key={p.id} href={`/product/${p.id}`} onClick={()=>trackView(p.id)}
                   className="group rounded-xl bg-white border border-slate-100 shadow-sm overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition">
                   <div className="aspect-square bg-slate-50 flex items-center justify-center overflow-hidden">
-                    {p.images?.[0]?<img src={`${SB_URL}/storage/v1/object/public/product-images/${p.images[0]}`} alt={p.model} className="h-full w-full object-contain p-3 group-hover:scale-105 transition duration-300"/>:<span className="text-3xl">👓</span>}
+                    {p.images?.[0]?<StoreImage src={`${SB_URL}/storage/v1/object/public/product-images/${p.images[0]}`} alt={p.model} width={400} height={400} sizes="(max-width: 640px) 50vw, 25vw" className="h-full w-full object-contain p-3 group-hover:scale-105 transition duration-300"/>:<span className="text-3xl">👓</span>}
                   </div>
                   <div className="p-2.5"><p className="text-xs text-slate-400 truncate">{p.brand}</p>
                     <p className="text-xs font-semibold truncate">{p.model}</p>

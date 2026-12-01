@@ -4,6 +4,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PortalLayout } from "@/components/PortalLayout";
 import { LiveRefresh } from "@/components/LiveRefresh";
+import { StoreImage } from "@/components/StoreImage";
 import { ChevronLeft, Check, Clock, Wrench, Package, Phone, ImageOff } from "lucide-react";
 import { getSiteSettings } from "@/lib/site";
 import { waHref } from "@/lib/wa";
@@ -151,7 +152,7 @@ export default async function RepairDetailPage({ params }: { params: { id: strin
                       {intakeUrls.map((u: string, i: number) => u && (
                         <a key={i} href={u} target="_blank" rel="noreferrer"
                           className="block aspect-square overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-                          <img src={u} alt={`Intake photo ${i + 1}`} className="h-full w-full object-cover" />
+                          <StoreImage src={u} alt={`Intake photo ${i + 1}`} width={400} height={400} sizes="(max-width: 640px) 33vw, 200px" className="h-full w-full object-cover" />
                         </a>
                       ))}
                     </div>
@@ -164,7 +165,7 @@ export default async function RepairDetailPage({ params }: { params: { id: strin
                       {afterUrls.map((u: string, i: number) => u && (
                         <a key={i} href={u} target="_blank" rel="noreferrer"
                           className="block aspect-square overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-                          <img src={u} alt={`After photo ${i + 1}`} className="h-full w-full object-cover" />
+                          <StoreImage src={u} alt={`After photo ${i + 1}`} width={400} height={400} sizes="(max-width: 640px) 33vw, 200px" className="h-full w-full object-cover" />
                         </a>
                       ))}
                     </div>

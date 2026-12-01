@@ -5,6 +5,7 @@ import Link from "next/link";
 import { X, BarChart3 } from "lucide-react";
 import { imgUrl } from "@/lib/types";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { StoreImage } from "./StoreImage";
 
 const KEY = "pe_compare";
 
@@ -52,7 +53,7 @@ export function CompareBar() {
             <div key={p.id} className="flex items-center gap-1.5 shrink-0">
               <div className="h-10 w-10 rounded-lg bg-white/10 flex items-center justify-center overflow-hidden">
                 {p.images?.[0]
-                  ? <img src={imgUrl(p.images[0])!} alt="" className="h-full w-full object-contain p-1"/>
+                  ? <StoreImage src={imgUrl(p.images[0])!} alt="" width={80} height={80} sizes="40px" className="h-full w-full object-contain p-1"/>
                   : <span className="text-lg">👓</span>}
               </div>
               <div className="text-white min-w-0 max-w-24">
