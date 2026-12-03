@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmDialog } from "@poweros/ui";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { importStatement, autoMatch, matchLine, setLine } from "./actions";
@@ -6,6 +7,8 @@ const inr = (n: number) => "₹" + Number(n).toLocaleString("en-IN", { minimumFr
 const TABS = ["unmatched", "matched", "ignored"];
 export function BankView({ status, counts, rows }: { status: string; counts: number[]; rows: any[] }) {
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
+  const [otherRow, setOtherRow] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
   const [bank, setBank] = useState("Bank"); const [pending, start] = useTransition();
   const go = (fn: () => Promise<{ error?: string; ok?: string }>) => start(async () => { const r = await fn(); setMsg({ t: r.error ?? r.ok ?? "", bad: !!r.error }); });
   const upload = (f?: File | null) => { if (f) f.text().then(t => go(() => importStatement(t, bank))); };
@@ -24,8 +27,32 @@ export function BankView({ status, counts, rows }: { status: string; counts: num
         <td className="text-right">{Number(r.debit) ? inr(r.debit) : ""}</td><td className="text-right">{Number(r.credit) ? inr(r.credit) : ""}</td>
         <td className="space-y-1 pl-4">{r.status === "unmatched" ? <>
           {r.cands.map((c: any) => <button key={c.id} disabled={pending} onClick={() => go(() => matchLine(r.id, c.id))} className="block text-left text-brand-700 underline">Match {c.method} {c.source.replace("_", " ")} · {c.occurred_on}</button>)}
-          <button disabled={pending} onClick={() => { const n = prompt("Reason this line has no sale or expense (e.g. bank charge)?"); if (n?.trim()) go(() => setLine(r.id, "other", n)); }} className="block underline">Reconcile as other</button>
+          <button disabled={pending} onClick={() => { setReason(""); setOtherRow(r.id); }} className="block underline">Reconcile as other</button>
           <button disabled={pending} onClick={() => go(() => setLine(r.id, "ignored"))} className="block text-slate-500 underline">Ignore</button></>
           : <button disabled={pending} onClick={() => go(() => setLine(r.id, "unmatched"))} className="underline">Undo</button>}</td></tr>)}
-    </tbody></table></div></>);
+    </tbody></table></div>
+    <ConfirmDialog
+      open={Boolean(otherRow)}
+      title="Reconcile as other"
+      description="Give this line a reason so it can be audited later."
+      confirmLabel="Reconcile"
+      tone="primary"
+      confirmDisabled={!reason.trim()}
+      onClose={() => setOtherRow(null)}
+      onConfirm={() => {
+        if (otherRow) go(() => setLine(otherRow, "other", reason.trim()));
+      }}
+    >
+      <label className="block space-y-1.5">
+        <span className="text-sm font-medium text-slate-700">Reason</span>
+        <input
+          className="field"
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          placeholder="e.g. bank charge"
+          maxLength={120}
+        />
+      </label>
+    </ConfirmDialog>
+  </>);
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useToast } from "@poweros/ui";
+import { useConfirm, useToast } from "@poweros/ui";
 import { Building2, Pencil, Plus, Store } from "lucide-react";
 import {
   addBranch,
@@ -314,6 +314,7 @@ export function BusinessSection({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const confirm = useConfirm();
   const [name, setName] = useState(orgName);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<Branch | null>(null);

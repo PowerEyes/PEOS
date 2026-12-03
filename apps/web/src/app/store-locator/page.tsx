@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MapPin, Phone, Mail, MessageCircle, Clock } from "lucide-react";
 import { getSiteSettings } from "@/lib/site";
 import { waHref } from "@/lib/wa";
+import { StoreImage } from "@/components/StoreImage";
 export const metadata = { title: "Store Locator " };
 
 const branchImgUrl = (p: string) =>
@@ -30,8 +31,7 @@ export default async function Page() {
       {(branches??[]).map((b:any)=>(
           <div key={b.id} className="card p-6 space-y-4">
             {b.image_path ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={branchImgUrl(b.image_path)} alt={b.image_alt || b.name} loading="lazy"
+              <StoreImage src={branchImgUrl(b.image_path)} alt={b.image_alt || b.name} width={800} height={400} sizes="(max-width: 640px) 100vw, 50vw"
                 className="h-40 w-full rounded-xl object-cover" />
             ) : (
               <div className="h-40 rounded-xl bg-gradient-to-br from-navy-100 to-navy-200 flex items-center justify-center text-5xl">🏪</div>

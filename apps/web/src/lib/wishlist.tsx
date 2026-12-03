@@ -17,10 +17,14 @@ const KEY = "pe_wishlist";
 let ids: string[] = [];
 let customerId: string | null = null;
 let initialized = false;
+let ready = false;
 const listeners = new Set<() => void>();
+const SERVER_SNAPSHOT = { ids: [] as string[], ready: false };
+let snapshot = SERVER_SNAPSHOT;
 
 function emit() {
   ids = [...ids];
+  snapshot = { ids, ready };
   listeners.forEach((l) => l());
 }
 
@@ -29,12 +33,20 @@ function subscribe(l: () => void) {
   return () => { listeners.delete(l); };
 }
 
-function getSnapshot() { return ids; }
-function getServerSnapshot() { return ids; }
+function getSnapshot() { return snapshot; }
+function getServerSnapshot() { return SERVER_SNAPSHOT; }
+
+function localIds(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch { return []; }
+}
 
 async function init() {
   if (initialized) return;
   initialized = true;
+  const guestIds = localIds();
   try {
     const sb = supabaseBrowser();
     const { data: { session } } = await sb.auth.getSession();
@@ -47,14 +59,23 @@ async function init() {
         const { data: wl } = await sb
           .from("customer_wishlist").select("product_id")
           .eq("customer_id", cust.id);
-        ids = (wl ?? []).map((w: any) => w.product_id);
-        emit();
-        return;
+        const savedIds = (wl ?? []).map((w: any) => w.product_id).filter(Boolean);
+        // Keep hearts a guest saved before signing in instead of silently
+        // dropping them when the DB list replaces localStorage.
+        const missing = guestIds.filter((id) => !savedIds.includes(id));
+        if (missing.length) {
+          const { error } = await sb.from("customer_wishlist")
+            .insert(missing.map((product_id) => ({ customer_id: cust.id, product_id })));
+          ids = error ? savedIds : [...savedIds, ...missing];
+        } else {
+          ids = savedIds;
+        }
       }
+    } else {
+      ids = guestIds;
     }
-    ids = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    emit();
   } catch { /* first render just shows unhearted */ }
+  finally { ready = true; emit(); }
 }
 
 async function toggle(id: string) {
@@ -82,11 +103,13 @@ async function toggle(id: string) {
 }
 
 export function useWishlist() {
-  const list = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const state = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   useEffect(() => { init(); }, []);
   return {
-    ids: list,
-    has: (id: string) => list.includes(id),
+    ids: state.ids,
+    /** False until localStorage / the signed-in customer list has loaded. */
+    ready: state.ready,
+    has: (id: string) => state.ids.includes(id),
     toggle: (id: string) => { void toggle(id); },
   };
 }

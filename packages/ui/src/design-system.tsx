@@ -2,7 +2,15 @@ import React from "react";
 import { AlertCircle, CheckCircle2, Info, Loader2, RefreshCw } from "lucide-react";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "success";
-export function Button({ variant = "primary", size = "md", className = "", children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: "sm" | "md" | "lg" }) {
+export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: "sm" | "md" | "lg";
+};
+
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = "primary", size = "md", className = "", children, ...props },
+  ref,
+) {
   const variants: Record<ButtonVariant, string> = {
     primary: "bg-navy-800 text-white hover:bg-navy-700 focus-visible:ring-navy-500",
     secondary: "border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 focus-visible:ring-slate-400",
@@ -11,8 +19,16 @@ export function Button({ variant = "primary", size = "md", className = "", child
     success: "bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-500",
   };
   const sizes = { sm: "min-h-8 px-3 text-xs", md: "min-h-10 px-4 text-sm", lg: "min-h-11 px-5 text-sm" };
-  return <button {...props} className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${sizes[size]} ${variants[variant]} ${className}`}>{children}</button>;
-}
+  return (
+    <button
+      ref={ref}
+      {...props}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${sizes[size]} ${variants[variant]} ${className}`}
+    >
+      {children}
+    </button>
+  );
+});
 
 export function Card({ title, description, actions, children, className = "", padding = "md" }: { title?: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string; padding?: "none" | "sm" | "md" | "lg" }) {
   const pads = { none: "", sm: "p-3", md: "p-4 sm:p-5", lg: "p-5 sm:p-6" };
@@ -50,6 +66,80 @@ export function Notice({ tone = "info", title, children, className = "" }: { ton
   const icons = { info: <Info size={17}/>, success: <CheckCircle2 size={17}/>, warning: <AlertCircle size={17}/>, danger: <AlertCircle size={17}/> };
   return <div role="status" className={`flex gap-3 rounded-xl border p-3.5 ${styles[tone]} ${className}`}><span className="mt-0.5 shrink-0">{icons[tone]}</span><div className="min-w-0"><div className="text-sm font-semibold">{title}</div><div className="mt-0.5 text-xs leading-5 opacity-90">{children}</div></div></div>;
 }
-export function Field({ label, hint, error, required, children, className = "" }: { label: React.ReactNode; hint?: React.ReactNode; error?: React.ReactNode; required?: boolean; children: React.ReactNode; className?: string }) {
-  return <div className={`space-y-1.5 ${className}`}><label className="block text-sm font-medium text-slate-700">{label}{required && <span className="ml-1 text-rose-600" aria-label="required">*</span>}</label>{children}{error ? <p className="text-xs text-rose-600" role="alert">{error}</p> : hint && <p className="text-xs leading-5 text-slate-500">{hint}</p>}</div>;
+type FieldChildProps = {
+  id?: string;
+  name?: string;
+  required?: boolean;
+  "aria-required"?: boolean | "true" | "false";
+  "aria-invalid"?: boolean | "true" | "false";
+  "aria-describedby"?: string;
+};
+
+/**
+ * Labelled field wrapper. It clones its single control child so `label`,
+ * `hint` and `error` are always wired with htmlFor/aria-describedby.
+ */
+export function Field({
+  label,
+  hint,
+  error,
+  required,
+  children,
+  className = "",
+  id,
+  htmlFor,
+}: {
+  label: React.ReactNode;
+  hint?: React.ReactNode;
+  error?: React.ReactNode;
+  required?: boolean;
+  children: React.ReactElement;
+  className?: string;
+  id?: string;
+  htmlFor?: string;
+}) {
+  const child = React.Children.only(children) as React.ReactElement<FieldChildProps>;
+  const childProps = child.props ?? {};
+  const resolvedId = id ?? childProps.id ?? htmlFor;
+  const resolvedHtmlFor = htmlFor ?? resolvedId ?? childProps.name;
+  const hintId = resolvedId && hint ? `${resolvedId}-hint` : undefined;
+  const errorId = resolvedId && error ? `${resolvedId}-error` : undefined;
+  const describedBy =
+    [childProps["aria-describedby"], hintId, errorId].filter(Boolean).join(" ") || undefined;
+  const ariaRequired =
+    required || childProps["aria-required"] === true || childProps["aria-required"] === "true"
+      ? true
+      : undefined;
+
+  const control = React.cloneElement(child, {
+    id: resolvedId,
+    "aria-invalid": error ? true : childProps["aria-invalid"],
+    "aria-describedby": describedBy,
+    "aria-required": ariaRequired,
+  } as Partial<FieldChildProps>);
+
+  return (
+    <div className={`space-y-1.5 ${className}`}>
+      <label htmlFor={resolvedHtmlFor} className="block text-sm font-medium text-slate-700">
+        {label}
+        {required && (
+          <>
+            <span className="ml-1 text-rose-600" aria-hidden="true">*</span>
+            <span className="sr-only"> (required)</span>
+          </>
+        )}
+      </label>
+      {control}
+      {hint && (
+        <p id={hintId} className="text-xs leading-5 text-slate-500">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs font-medium leading-5 text-rose-600">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }

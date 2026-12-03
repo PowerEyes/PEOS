@@ -2,12 +2,14 @@
 "use client";
 import { useState } from "react";
 import { FileText, Download, AlertCircle, CheckCircle } from "lucide-react";
+import { useToast } from "@poweros/ui";
 import { getGSTR1Data } from "./actions";
 import { toCSV, downloadCSV } from "@/lib/csv";
 
 const inr = (n:any) => `₹${Number(n||0).toLocaleString("en-IN")}`;
 
 export default function GSTR1Page() {
+  const toast = useToast();
   const now   = new Date();
   const [year,  setYear]  = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth()); // prev month
@@ -25,7 +27,7 @@ export default function GSTR1Page() {
   }
 
   function exportSection(rows: any[], name: string) {
-    if (!rows.length) { alert(`No ${name} records for this period.`); return; }
+    if (!rows.length) { toast(`No ${name} records for this period.`, "info"); return; }
     downloadCSV(toCSV(rows), `GSTR1-${name}-${String(month).padStart(2,"0")}-${year}.csv`);
   }
 

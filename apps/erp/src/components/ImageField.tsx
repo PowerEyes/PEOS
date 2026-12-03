@@ -4,7 +4,7 @@ import { UploadCloud, Trash2, Loader2, AlertCircle } from "lucide-react";
 import { Modal, useToast } from "@poweros/ui";
 import { dbError } from "@poweros/business-rules";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { parseAspect, shrink } from "@/lib/image";
+import { imageUrl, parseAspect, shrink } from "@/lib/image";
 import { putImage } from "@/lib/upload";
 import { ImageCropper } from "@/components/ImageCropper";
 
@@ -58,7 +58,7 @@ export function ImageField({
   // A picked file waiting to be cropped. Held rather than uploaded so the crop
   // step can still be cancelled without leaving an object in the bucket.
   const [pending, setPending] = useState<{ file: File; url: string } | null>(null);
-  const src = value ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${bucket}/${value}` : null;
+  const src = imageUrl(value, bucket);
 
   // The object URL backing the crop preview is only good for as long as the
   // preview exists; leaking one per upload pins the decoded bitmap in memory.

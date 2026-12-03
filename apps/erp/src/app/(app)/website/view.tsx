@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, Reorder } from "framer-motion";
-import { Drawer, Modal, Pill, useToast } from "@poweros/ui";
+import { Drawer, Modal, Pill, useConfirm, useToast } from "@poweros/ui";
 import { Globe, Megaphone, Star, BarChart3, Plus, Eye, EyeOff, Pencil, Trash2, ExternalLink, GripVertical, ImagePlus, Maximize2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dbError } from "@poweros/business-rules";
@@ -94,7 +94,7 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
   /** org_settings.analytics_id — the ID the storefront script actually uses */
   analyticsId: string;
 }) {
-  const router = useRouter(); const toast = useToast();
+  const router = useRouter(); const toast = useToast(); const confirm = useConfirm();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Homepage");
   const [editItem, setEditItem] = useState<any>(null); const [addOpen, setAddOpen] = useState(false);
   const [f, setF] = useState<any>({ ...blank });
@@ -256,7 +256,8 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
     await sb().from("website_content").update({ is_active: !item.is_active }).eq("id", item.id); router.refresh();
   }
   async function deleteContent(id: string) {
-    if (!confirm("Delete this content?")) return; await sb().from("website_content").delete().eq("id", id); router.refresh(); toast("Deleted");
+    if (!(await confirm({ title: "Delete content?", description: "This removes the card from the website.", confirmLabel: "Delete" }))) return;
+    await sb().from("website_content").delete().eq("id", id); router.refresh(); toast("Deleted");
   }
   async function toggleProduct(id: string, field: string, val: boolean) {
     await sb().from("products").update({ [field]: !val }).eq("id", id); router.refresh();
@@ -296,7 +297,7 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
     router.refresh();
   }
   async function deleteUsage(row: any) {
-    if (!confirm(`Delete the “${row.label}” lens choice?`)) return;
+    if (!(await confirm({ title: "Delete lens choice?", description: `Remove “${row.label}” from the website lens guide.`, confirmLabel: "Delete" }))) return;
     const { error } = await sb().from("website_lens_usage").delete().eq("id", row.id);
     if (error) return toast(dbError(error.message), "err");
     toast("Lens choice deleted"); router.refresh();

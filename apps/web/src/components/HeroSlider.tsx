@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { safeHref } from "@/lib/href";
+import { StoreImage } from "./StoreImage";
 
 export type HeroSlide = {
   key?: string;
@@ -37,7 +38,7 @@ export function HeroSlider({ slides }: { slides: HeroSlide[] }) {
         <video src={s.videoUrl} autoPlay muted loop playsInline
           className="absolute inset-0 h-full w-full object-cover" aria-hidden />
       ) : s.image ? (
-        <img src={s.image} alt={s.imageAlt || ""} className="absolute inset-0 h-full w-full object-cover" />
+        <StoreImage src={s.image} alt={s.imageAlt || ""} width={1920} height={1080} priority sizes="100vw" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-navy-800 via-slate-800 to-navy-900 opacity-80" />
       )}

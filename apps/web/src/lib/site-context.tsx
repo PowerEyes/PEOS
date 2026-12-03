@@ -6,14 +6,18 @@ export type SiteSettings = {
   whatsappNumber: string;
   instagram: string;
   analyticsId: string;
+  logoUrl: string;
   phones: string[];
   hours: string;
+  /** Additional ERP storefront settings are passed through from the server. */
+  [key: string]: unknown;
 };
 
 const SiteCtx = createContext<SiteSettings>({
   whatsappNumber: "",
   instagram: "",
   analyticsId: "",
+  logoUrl: "",
   phones: [],
   hours: "",
 });

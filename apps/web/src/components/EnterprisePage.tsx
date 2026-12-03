@@ -6,6 +6,7 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { getPage } from "@/lib/pages";
 import { siteImgUrl } from "@/lib/types";
 import { supabasePublic } from "@/lib/supabase/server";
+import { StoreImage } from "@/components/StoreImage";
 const LINKS = [["about", "About Us", "/about"], ["clinic", "Our Clinic", "/clinic"], ["lab", "Our Lab", "/lab"]];
 /** Database-driven enterprise page (about / clinic / lab). Edit in ERP > Website > Pages & Guides. */
 export async function EnterprisePage({ slug }: { slug: string }) {
@@ -14,7 +15,7 @@ export async function EnterprisePage({ slug }: { slug: string }) {
   const img = siteImgUrl(p.hero_image); const b = p.body;
   return (<div className="min-h-screen bg-white"><Header /><Breadcrumb strip items={[{ label: p.title }]} />
     <section className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-navy-700 px-4 py-14 text-center text-white sm:py-20">
-      {img && <img src={img} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
+      {img && <StoreImage src={img} alt="" width={1600} height={500} sizes="100vw" className="absolute inset-0 h-full w-full object-cover opacity-30" />}
       <div className="relative mx-auto max-w-3xl"><h1 className="font-display text-3xl font-bold sm:text-5xl">{p.title}</h1>{p.subtitle && <p className="mt-3 text-base text-slate-200 sm:text-lg">{p.subtitle}</p>}
         <div className="mt-6 flex justify-center gap-3"><Link href="/eye-test" className="btn-gold">Book an Eye Test</Link></div></div></section>
     <div className="mx-auto max-w-5xl space-y-12 px-4 py-10 sm:py-14">

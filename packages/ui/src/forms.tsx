@@ -19,7 +19,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
 });
 
 /** Confirmation for destructive / irreversible actions. */
-export function ConfirmDialog({ open, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel", danger, busy, onConfirm, onCancel }: {
+function LegacyConfirmDialog({ open, title, description, confirmLabel = "Confirm", cancelLabel = "Cancel", danger, busy, onConfirm, onCancel }: {
   open: boolean; title: string; description?: React.ReactNode; confirmLabel?: string; cancelLabel?: string; danger?: boolean; busy?: boolean; onConfirm: () => void; onCancel: () => void;
 }) {
   return <Modal open={open} onClose={onCancel} title={title}>

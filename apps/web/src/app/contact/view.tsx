@@ -7,6 +7,7 @@ import { useSite } from "@/lib/site-context";
 import { waHref } from "@/lib/wa";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { StoreImage } from "@/components/StoreImage";
 
 type Store = { id: string; name: string; address: string | null; phone: string | null; email: string | null; image: string | null };
 
@@ -93,7 +94,7 @@ export function ContactView({ stores: STORES, faqs: FAQS, hours, title, subtitle
               {STORES.map(s=>(
                 <div key={s.name} className="rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden">
                   {/* Store photo placeholder */}
-                  <div className="h-40 bg-gradient-to-br from-navy-100 to-navy-200 flex items-center justify-center text-4xl">{s.image ? <img src={s.image} alt={s.name} className="h-full w-full object-cover" loading="lazy"/> : "🏪"}</div>
+                  <div className="h-40 bg-gradient-to-br from-navy-100 to-navy-200 flex items-center justify-center text-4xl">{s.image ? <StoreImage src={s.image} alt={s.name} width={800} height={400} sizes="(max-width: 640px) 100vw, 50vw" className="h-full w-full object-cover"/> : "🏪"}</div>
                   <div className="p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <p className="font-bold text-navy-900">{s.name}</p>

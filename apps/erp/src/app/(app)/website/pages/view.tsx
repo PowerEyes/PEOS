@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Modal, Pill, useToast } from "@poweros/ui";
+import { Modal, Pill, useConfirm, useToast } from "@poweros/ui";
 import { Pencil, ArrowLeft, Plus, Trash2, ArrowUp, ArrowDown, RotateCcw, ExternalLink } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { createPage, deletePage, renamePage, restorePages } from "./actions";
@@ -13,7 +13,7 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
 
 export function PagesStudio({ rows, siteUrl, drafts = {} }: { rows: any[]; siteUrl: string; drafts?: Record<string, any> }) {
-  const router = useRouter(); const toast = useToast();
+  const router = useRouter(); const toast = useToast(); const confirm = useConfirm();
   const [creating, setCreating] = useState(false); const [nw, setNw] = useState({ title: "", slug: "", subtitle: "", nav: false });
   const [edit, setEdit] = useState<any | null>(null); const [busy, setBusy] = useState(false);
   const open = (r0: any) => { const dr = drafts[r0.id]; const r = dr ? { ...r0, title: dr.title ?? r0.title, subtitle: dr.subtitle ?? null, hero_image: dr.hero_image ?? null, body: dr.body ?? r0.body, is_active: dr.is_active ?? r0.is_active, show_in_nav: dr.show_in_nav ?? r0.show_in_nav, hasDraft: true } : r0; const b = r.body ?? {}; const { sections: _s, stats: _t, table: _b, ...rest } = b; setEdit({ ...r, newSlug: r.slug, extra: Object.keys(rest).length && r.kind !== "config" ? JSON.stringify(rest, null, 2) : "", sections: b.sections ?? [], stats: b.stats ?? [], thead: (b.table?.headers ?? []).join(" | "), trows: (b.table?.rows ?? []).map((x: string[]) => x.join(" | ")).join("\n"),
@@ -70,7 +70,10 @@ export function PagesStudio({ rows, siteUrl, drafts = {} }: { rows: any[]; siteU
   }
   async function create() { setBusy(true); const r = await createPage({ title: nw.title, slug: nw.slug, subtitle: nw.subtitle, show_in_nav: nw.nav }); setBusy(false);
     if (r.error) return toast(r.error, "err"); toast(r.ok ?? "Created."); setCreating(false); setNw({ title: "", slug: "", subtitle: "", nav: false }); router.refresh(); }
-  async function remove(r: any) { if (!window.confirm(`Delete "${r.title}" permanently? This cannot be undone.`)) return; const x = await deletePage(r.id); if (x.error) return toast(x.error, "err"); toast(x.ok ?? "Deleted."); router.refresh(); }
+  async function remove(r: any) {
+    if (!(await confirm({ title: "Delete page permanently?", description: `“${r.title}” will be removed from the website. This cannot be undone.`, confirmLabel: "Delete page", requireText: "DELETE" }))) return;
+    const x = await deletePage(r.id); if (x.error) return toast(x.error, "err"); toast(x.ok ?? "Deleted."); router.refresh();
+  }
   async function restore() { setBusy(true); const x = await restorePages(); setBusy(false); if (x.error) return toast(x.error, "err"); toast(x.ok ?? "Restored."); router.refresh(); }
   const toggle = async (r: any) => { const { error } = await supabaseBrowser().from("site_pages").update({ is_active: !r.is_active }).eq("id", r.id); if (error) toast(error.message, "err"); router.refresh(); };
 

@@ -12,6 +12,7 @@ import { getSiteSettings } from "@/lib/site";
 import { getOrgId } from "@/lib/tenant";
 import { waHref, igHref } from "@/lib/wa";
 import { safeHref } from "@/lib/href";
+import { StoreImage } from "@/components/StoreImage";
 
 // Blocks rendered by <Header/> / <Footer/> rather than by the section loop
 // below. They still carry registry rows (so they can be hidden/reordered in the
@@ -206,7 +207,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                     return (
                       <Link key={c.key || c.title} href={safeHref(c.cta_link)} className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br ${c.bg_color || "from-slate-50 to-slate-100"} p-5 transition hover:-translate-y-1 hover:shadow-lg`}>
                         <div className="text-3xl mb-2">
-                          {img ? <img src={img} alt={c.image_alt || ""} className="h-16 w-16 rounded-xl object-cover"/> : c.icon}
+                          {img ? <StoreImage src={img} alt={c.image_alt || ""} width={128} height={128} sizes="64px" className="h-16 w-16 rounded-xl object-cover"/> : c.icon}
                         </div>
                         <p className="font-bold text-navy-900">{c.title}</p>
                         <p className="mt-0.5 text-xs text-slate-600 hidden sm:block">{c.subtitle}</p>
@@ -269,7 +270,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                       return (
                         <Link key={c.key || n} href={safeHref(c.cta_link)} className="group flex flex-col items-center gap-2 rounded-xl p-3 transition hover:bg-white hover:shadow-sm">
                           <div className="h-12 w-16 rounded-xl bg-slate-200 group-hover:bg-navy-50 transition flex items-center justify-center overflow-hidden">
-                            {img ? <img src={img} alt={c.image_alt || ""} className="h-full w-full object-cover"/> : <span className="text-lg">{c.icon || "👓"}</span>}
+                            {img ? <StoreImage src={img} alt={c.image_alt || ""} width={64} height={64} sizes="64px" className="h-full w-full object-cover"/> : <span className="text-lg">{c.icon || "👓"}</span>}
                           </div>
                           <span className="text-xs text-slate-600 font-medium">{c.title}</span>
                         </Link>);})}
@@ -328,7 +329,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                       <Link key={b.key || b.id || b.title} href={b.cta_link || "/eyeglasses"} className={`group relative overflow-hidden rounded-2xl ${grad(i)} p-7 text-white transition hover:-translate-y-1 hover:shadow-xl`}>
                         {b.video_url
                           ? <video src={b.video_url} autoPlay muted loop playsInline className="absolute inset-0 h-full w-full object-cover opacity-40" aria-hidden/>
-                          : img && <img src={img} alt={b.image_alt || ""} className="absolute inset-0 h-full w-full object-cover opacity-40"/>}
+                          : img && <StoreImage src={img} alt={b.image_alt || ""} width={1200} height={600} sizes="100vw" className="absolute inset-0 h-full w-full object-cover opacity-40"/>}
                         <div className="relative">
                           {b.badge && <p className="text-xs font-semibold uppercase tracking-wider text-gold-400 mb-2">{b.badge}</p>}
                           <p className="font-display text-2xl font-bold leading-tight">{b.title}</p>
@@ -362,7 +363,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                       const img = siteImgUrl(lt.image_path);
                       return (
                         <Link key={lt.key || n} href={safeHref(lt.cta_link)} className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br ${lt.bg_color || "from-navy-800 to-navy-700"} p-4 text-white transition hover:-translate-y-1 hover:shadow-lg`}>
-                          {img && <img src={img} alt={lt.image_alt || ""} className="absolute inset-0 h-full w-full object-cover opacity-30"/>}
+                          {img && <StoreImage src={img} alt={lt.image_alt || ""} width={800} height={800} sizes="(max-width: 1024px) 100vw, 50vw" className="absolute inset-0 h-full w-full object-cover opacity-30"/>}
                           <div className="relative">
                             <p className="font-semibold text-sm">{lt.title}</p>
                             <p className="text-[11px] text-white/70 mt-0.5">{lt.subtitle}</p>
@@ -402,7 +403,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                       return (
                         <Link key={g.key || n} href={safeHref(g.cta_link)} className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-1 hover:border-navy-700 hover:shadow-lg">
                           <span className="mb-3 inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-navy-50 text-2xl">
-                            {img ? <img src={img} alt={g.image_alt || ""} className="h-11 w-11 rounded-xl object-cover"/> : g.icon}
+                            {img ? <StoreImage src={img} alt={g.image_alt || ""} width={88} height={88} sizes="44px" className="h-11 w-11 rounded-xl object-cover"/> : g.icon}
                           </span>
                           <p className="font-bold text-navy-900">{g.title}</p>
                           {g.subtitle && <p className="mt-0.5 text-sm font-medium text-navy-700">{g.subtitle}</p>}
@@ -433,7 +434,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                     return (
                       <Link key={c.key || n} href={safeHref(c.cta_link)} className="group flex flex-col items-center gap-2 rounded-xl p-3 transition hover:bg-navy-50">
                         <div className="h-14 w-14 rounded-full bg-gradient-to-br from-navy-100 to-navy-200 flex items-center justify-center text-xl transition group-hover:scale-105 overflow-hidden">
-                          {img ? <img src={img} alt={c.image_alt || ""} className="h-full w-full object-cover"/> : c.icon}
+                          {img ? <StoreImage src={img} alt={c.image_alt || ""} width={56} height={56} sizes="56px" className="h-full w-full object-cover"/> : c.icon}
                         </div>
                         <span className="text-xs font-medium text-slate-700">{c.title}</span>
                       </Link>);})}
@@ -471,7 +472,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                               const img = siteImgUrl(k.image_path);
                               return (
                                 <Link key={k.key} href={safeHref(k.cta_link)} className="group rounded-xl border border-slate-100 p-3 hover:border-gold-400 transition">
-                                  <div className="text-2xl mb-1">{img ? <img src={img} alt={k.image_alt || ""} className="mx-auto h-8 w-8 rounded-lg object-cover"/> : k.icon}</div>
+                                  <div className="text-2xl mb-1">{img ? <StoreImage src={img} alt={k.image_alt || ""} width={64} height={64} sizes="32px" className="mx-auto h-8 w-8 rounded-lg object-cover"/> : k.icon}</div>
                                   <span className="text-xs font-medium text-slate-700">{k.title}</span>
                                 </Link>);})}
                           </div>
@@ -504,7 +505,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                     <div key={b.name} className="card flex gap-4 p-5">
                       <div className="h-16 w-16 shrink-0 rounded-xl bg-navy-50 flex items-center justify-center text-2xl overflow-hidden">
                         {siteImgUrl(b.image_path)
-                          ? <img src={siteImgUrl(b.image_path)!} alt={b.image_alt || ""} className="h-full w-full object-cover"/>
+                          ? <StoreImage src={siteImgUrl(b.image_path)!} alt={b.image_alt || ""} width={64} height={64} sizes="64px" className="h-full w-full object-cover"/>
                           : "🏪"}
                       </div>
                       <div><p className="font-bold text-navy-900">{b.name}</p><p className="text-sm text-slate-500 mt-0.5">{b.address}</p><p className="text-sm text-slate-500 mt-0.5">{b.phone}</p>
@@ -536,7 +537,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
             <Fragment key={s.key}>
               <section className={cls}>
                 <div className={`relative overflow-hidden rounded-2xl ${item.bg_color || "from-gold-500 to-gold-600"} p-6 flex items-center justify-between flex-wrap gap-4`}>
-                  {img && <img src={img} alt={item.image_alt || ""} className="absolute inset-0 h-full w-full object-cover opacity-30"/>}
+                  {img && <StoreImage src={img} alt={item.image_alt || ""} width={800} height={800} sizes="(max-width: 1024px) 100vw, 50vw" className="absolute inset-0 h-full w-full object-cover opacity-30"/>}
                   <div className="relative"><p className="font-display text-xl font-bold text-white">{item.title}</p><p className="text-white/80 text-sm">{item.subtitle}</p></div>
                   {item.cta_label && <Link href={safeHref(item.cta_link)} className="btn-navy whitespace-nowrap relative">{item.cta_label}</Link>}
                 </div>
@@ -594,7 +595,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                         return (
                           <figure key={r.id} className="w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-[0_2px_8px_rgba(10,34,64,.06)]">
                             <div className="aspect-[4/3] bg-gradient-to-br from-slate-50 to-white">
-                              {url ? <img src={url} alt={`Review by ${r.reviewer_name}`} className="h-full w-full object-cover" loading="lazy"/>
+                              {url ? <StoreImage src={url} alt={`Review by ${r.reviewer_name}`} width={500} height={500} sizes="(max-width: 640px) 60vw, 20vw" className="h-full w-full object-cover"/>
                                 : <div className="flex h-full items-center justify-center text-4xl">👓</div>}
                             </div>
                             <figcaption className="p-4">
@@ -610,7 +611,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                         return (
                           <figure key={t.key} className="w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-[0_2px_8px_rgba(10,34,64,.06)]">
                             <div className="aspect-[4/3] bg-gradient-to-br from-slate-50 to-white">
-                              {img ? <img src={img} alt={t.image_alt || t.title} className="h-full w-full object-cover" loading="lazy"/>
+                              {img ? <StoreImage src={img} alt={t.image_alt || t.title} width={500} height={500} sizes="(max-width: 640px) 60vw, 20vw" className="h-full w-full object-cover"/>
                                 : <div className="flex h-full items-center justify-center text-4xl">{t.icon || "👓"}</div>}
                             </div>
                             <figcaption className="p-4">
@@ -622,7 +623,7 @@ export default async function HomePageView({ searchParams, basePath = "/" }: {
                       reviews or the manual fallback tiles. */}
                   {showUs && (
                     <figure className="w-72 shrink-0 snap-start overflow-hidden rounded-2xl border border-slate-100 bg-gradient-to-br from-navy-900 to-navy-800 p-6 text-white shadow-[0_2px_8px_rgba(10,34,64,.06)] flex flex-col justify-center">
-                      <div className="text-3xl mb-2">{siteImgUrl(showUs.image_path) ? <img src={siteImgUrl(showUs.image_path)!} alt="" className="h-12 w-12 rounded-xl object-cover"/> : showUs.icon}</div>
+                      <div className="text-3xl mb-2">{siteImgUrl(showUs.image_path) ? <StoreImage src={siteImgUrl(showUs.image_path)!} alt="" width={96} height={96} sizes="48px" className="h-12 w-12 rounded-xl object-cover"/> : showUs.icon}</div>
                       <p className="font-display text-lg font-bold">{showUs.title}</p>
                       {showUs.subtitle && <p className="mt-1 text-sm text-slate-300">{showUs.subtitle}</p>}
                     </figure>)}

@@ -1,10 +1,13 @@
 
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Heart, Star, ChevronRight, ExternalLink } from "lucide-react";
 import { useToast } from "@poweros/ui";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
+import { useWishlist } from "@/lib/wishlist";
+import { StoreImage } from "./StoreImage";
 import { LensConfigurator } from "./LensConfigurator";
 import { imgUrl, inr, disc } from "@/lib/types";
 
@@ -13,10 +16,13 @@ type Props = { productId: string | null; onClose: () => void };
 export function QuickView({ productId, onClose }: Props) {
   const [product, setProduct] = useState<any>(null);
   const [imgIdx, setImgIdx] = useState(0);
-  const [liked, setLiked] = useState(false);
   const [configuratorOpen, setConfiguratorOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
+  const { has, toggle: toggleWishlist } = useWishlist();
+  const liked = !!product && has(product.id);
+  useDialogA11y(!!productId, onClose, panelRef);
 
   useEffect(() => {
     if (!productId) { setProduct(null); return; }
@@ -34,7 +40,12 @@ export function QuickView({ productId, onClose }: Props) {
           <motion.div className="absolute inset-0 bg-black/50" onClick={onClose}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}/>
           <motion.div
-            className="absolute right-0 top-0 h-full w-full max-w-lg bg-white shadow-2xl flex flex-col"
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Quick view"
+            tabIndex={-1}
+            className="absolute right-0 top-0 h-full w-full max-w-lg bg-white shadow-2xl flex flex-col outline-none"
             initial={{ x: 520 }} animate={{ x: 0 }} exit={{ x: 520 }}
             transition={{ type: "spring", damping: 28, stiffness: 280 }}>
             {/* Header */}
@@ -46,7 +57,7 @@ export function QuickView({ productId, onClose }: Props) {
                     className="flex items-center gap-1.5 text-xs text-navy-700 font-semibold hover:underline">
                     Full details <ExternalLink size={12}/>
                   </a>)}
-                <button onClick={onClose} className="rounded-full bg-slate-100 p-2 hover:bg-slate-200"><X size={16}/></button>
+                <button onClick={onClose} aria-label="Close quick view" className="rounded-full bg-slate-100 p-2 hover:bg-slate-200"><X size={16}/></button>
               </div>
             </div>
 
@@ -64,8 +75,10 @@ export function QuickView({ productId, onClose }: Props) {
                       : <span className="text-8xl">👓</span>}
                   </AnimatePresence>
                   {d && <span className="absolute left-4 top-4 rounded-full bg-rose-500 px-2.5 py-0.5 text-[11px] font-bold text-white">{d}% OFF</span>}
-                  {product.bestseller && <span className="absolute right-4 top-4 rounded-full bg-gold-600 px-2.5 py-0.5 text-[11px] font-bold text-white">Best Seller</span>}
-                  <button onClick={() => setLiked(l => !l)} className="absolute right-4 bottom-4 grid h-9 w-9 place-items-center rounded-full bg-white shadow-md hover:scale-110 transition">
+                  {product.bestseller && <span className="absolute right-4 top-4 rounded-full bg-gold-500 px-2.5 py-0.5 text-[11px] font-bold text-white">Best Seller</span>}
+                  <button onClick={() => { toggleWishlist(product.id); toast(liked ? "Removed from wishlist" : "Saved to wishlist"); }}
+                    aria-label={liked ? "Remove from wishlist" : "Add to wishlist"}
+                    className="absolute right-4 bottom-4 grid h-9 w-9 place-items-center rounded-full bg-white shadow-md hover:scale-110 transition">
                     <Heart size={16} className={liked ? "fill-rose-500 text-rose-500" : "text-slate-400"}/>
                   </button>
                 </div>
@@ -75,7 +88,7 @@ export function QuickView({ productId, onClose }: Props) {
                     {product.images.map((im: string, i: number) => (
                       <button key={i} onClick={() => setImgIdx(i)}
                         className={`h-14 w-14 shrink-0 rounded-lg border-2 overflow-hidden transition ${imgIdx===i?"border-navy-700":"border-slate-100"}`}>
-                        <img src={imgUrl(im)!} alt="" className="h-full w-full object-contain p-1"/>
+                        <StoreImage src={imgUrl(im)!} alt="" width={120} height={120} sizes="56px" className="h-full w-full object-contain p-1"/>
                       </button>))}
                   </div>)}
 

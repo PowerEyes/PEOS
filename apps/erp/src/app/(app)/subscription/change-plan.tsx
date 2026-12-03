@@ -1,10 +1,12 @@
 "use client";
+import { useConfirm } from "@poweros/ui";
 import { useState, useTransition } from "react";
 import { changePlan, cancelSubscription, reactivateSubscription } from "./actions";
 
 type Plan = { id: string; code: string; name: string };
 
 export function SubscriptionActions({ orgId, plans, status }: { orgId: string; plans: Plan[]; status: string }) {
+  const confirm = useConfirm();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>({});
   const [planId, setPlanId] = useState("");
@@ -29,10 +31,10 @@ export function SubscriptionActions({ orgId, plans, status }: { orgId: string; p
           ? /* expired/suspended/none renew through the plan grid below — no free restore here. */
             null
           : <button disabled={pending} className="btn btn-ghost text-rose-600 disabled:opacity-50"
-              onClick={() => {
-                if (!confirm("Cancel your subscription? Automatic renewal stops. You keep full access until the end of the paid period, your data is retained, and you can reactivate any time before it ends.")) return;
+              onClick={() => void (async () => {
+                if (!(await confirm({ title: "Cancel subscription?", description: "Automatic renewal stops. You keep full access until the end of the paid period, your data is retained, and you can reactivate any time before it ends.", confirmLabel: "Cancel subscription" }))) return;
                 setMsg({}); start(async () => setMsg(await cancelSubscription()));
-              }}>Cancel</button>}
+              })()}>Cancel</button>}
       {msg.error && <p className="w-full text-xs text-rose-600">{msg.error}</p>}
       {msg.ok && <p className="w-full text-xs text-emerald-600">{msg.ok}</p>}
     </div>

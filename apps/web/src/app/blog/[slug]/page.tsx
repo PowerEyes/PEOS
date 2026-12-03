@@ -8,6 +8,7 @@ import { getSiteSettings } from "@/lib/site";
 import { waHref } from "@/lib/wa";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { StoreImage } from "@/components/StoreImage";
 
 export const revalidate = 3600;
 
@@ -82,7 +83,7 @@ export default async function BlogPostPage({ params }: Params) {
         {/* Cover image */}
         {imgUrl && (
           <div className="rounded-2xl overflow-hidden mb-8 aspect-video bg-slate-100">
-            <img src={imgUrl} alt={post.title} className="h-full w-full object-cover"/>
+            <StoreImage src={imgUrl} alt={post.title} width={1200} height={675} priority sizes="(max-width: 1024px) 100vw, 768px" className="h-full w-full object-cover"/>
           </div>)}
 
         {/* Body */}
@@ -110,7 +111,7 @@ export default async function BlogPostPage({ params }: Params) {
                 return (
                   <Link key={r.id} href={`/blog/${r.slug}`} className="group rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition">
                     <div className="aspect-video bg-slate-100">
-                      {rImg ? <img src={rImg} alt={r.title} className="h-full w-full object-cover group-hover:scale-105 transition duration-300"/>
+                      {rImg ? <StoreImage src={rImg} alt={r.title} width={600} height={338} sizes="(max-width: 640px) 100vw, 33vw" className="h-full w-full object-cover group-hover:scale-105 transition duration-300"/>
                              : <div className="h-full flex items-center justify-center text-3xl text-slate-200">📰</div>}
                     </div>
                     <div className="p-4">

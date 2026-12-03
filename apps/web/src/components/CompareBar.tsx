@@ -5,6 +5,7 @@ import Link from "next/link";
 import { X, BarChart3 } from "lucide-react";
 import { imgUrl } from "@/lib/types";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { StoreImage } from "./StoreImage";
 
 const KEY = "pe_compare";
 
@@ -17,7 +18,7 @@ export function toggleCompare(id: string): boolean {
   let added = false;
   let updated: string[];
   if (ids.includes(id)) { updated = ids.filter(i => i !== id); }
-  else if (ids.length >= 3) { alert("You can compare up to 3 products at a time."); return false; }
+  else if (ids.length >= 3) { return false; } // callers show a toast (no blocking alert)
   else { updated = [...ids, id]; added = true; }
   localStorage.setItem(KEY, JSON.stringify(updated));
   window.dispatchEvent(new Event("pe_compare_update"));
@@ -44,7 +45,7 @@ export function CompareBar() {
   if (!ids.length) return null;
 
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-xl px-4">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-40 w-full max-w-xl px-4 lg:bottom-6">
       <div className="rounded-2xl bg-navy-900 shadow-2xl border border-white/10 px-5 py-4 flex items-center gap-4">
         <BarChart3 size={18} className="text-gold-400 shrink-0"/>
         <div className="flex-1 flex items-center gap-2 overflow-x-auto">
@@ -52,7 +53,7 @@ export function CompareBar() {
             <div key={p.id} className="flex items-center gap-1.5 shrink-0">
               <div className="h-10 w-10 rounded-lg bg-white/10 flex items-center justify-center overflow-hidden">
                 {p.images?.[0]
-                  ? <img src={imgUrl(p.images[0])!} alt="" className="h-full w-full object-contain p-1"/>
+                  ? <StoreImage src={imgUrl(p.images[0])!} alt="" width={80} height={80} sizes="40px" className="h-full w-full object-contain p-1"/>
                   : <span className="text-lg">👓</span>}
               </div>
               <div className="text-white min-w-0 max-w-24">

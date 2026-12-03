@@ -1,11 +1,31 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, Ruler, BookOpen } from "lucide-react";
 import type { GuideBody } from "@/lib/pages";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 
 type G = { title: string; subtitle?: string | null; body: GuideBody };
 const cache = new Map<string, G | null>();
+/** Shared in-flight requests so a page of GuideButtons issues one API call. */
+const inFlight = new Map<string, Promise<G | null>>();
+
+function loadGuide(slug: string): Promise<G | null> {
+  if (cache.has(slug)) return Promise.resolve(cache.get(slug) ?? null);
+  let pending = inFlight.get(slug);
+  if (!pending) {
+    pending = fetch(`/api/guide?slug=${encodeURIComponent(slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((j: G | null) => {
+        cache.set(slug, j);
+        inFlight.delete(slug);
+        return j;
+      });
+    inFlight.set(slug, pending);
+  }
+  return pending;
+}
 
 /**
  * Database-driven guide (ERP > Website > Pages & Guides, slug `guide-<page>`). Each listing page passes its own `page`.
@@ -16,25 +36,23 @@ export function GuideButton({ page, label, className = "" }: { page: string; lab
   const slug = `guide-${page}`;
   const [open, setOpen] = useState(false);
   const [g, setG] = useState<G | null | undefined>(cache.get(slug));
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(open, () => setOpen(false), panelRef);
   useEffect(() => {
-    if (cache.has(slug)) return;
-    fetch(`/api/guide?slug=${slug}`).then((r) => (r.ok ? r.json() : null)).then((j) => { cache.set(slug, j); setG(j); }).catch(() => setG(null));
+    let live = true;
+    void loadGuide(slug).then((j) => { if (live) setG(j); });
+    return () => { live = false; };
   }, [slug]);
-  useEffect(() => {
-    if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", k); const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", k); document.body.style.overflow = prev; };
-  }, [open]);
   if (g === null) return null; // guide switched off / missing
   const Icon = page === "eyeglasses" ? Ruler : BookOpen;
   const btn = className || "inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-navy-700 hover:text-navy-900 active:scale-95";
   return (<>
     <button type="button" onClick={() => setOpen(true)} className={btn}><Icon size={14} />{label ?? g?.title ?? "Guide"}</button>
     {open && g && createPortal(
-      <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={g.title}>
+      <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4">
         <div className="absolute inset-0 bg-navy-900/60 backdrop-blur-sm" onClick={() => setOpen(false)} />
-        <div className="relative flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+        <div ref={panelRef} role="dialog" aria-modal="true" aria-label={g?.title ?? "Guide"} tabIndex={-1}
+          className="relative flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl outline-none sm:rounded-3xl">
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-navy-900 to-navy-800 px-5 py-4 text-white">
             <div><h2 className="font-display text-lg font-bold">{g.title}</h2>{g.subtitle && <p className="text-xs text-slate-300">{g.subtitle}</p>}</div>
             <button onClick={() => setOpen(false)} aria-label="Close" className="rounded-full bg-white/10 p-1.5 hover:bg-white/20"><X size={16} /></button>

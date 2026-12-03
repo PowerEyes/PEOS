@@ -45,7 +45,7 @@ export function ProductGrid({ products, showRecentlyViewed, excludeRecentId }: P
         className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
         {products.map(p => (
           <motion.div key={p.id} variants={item}>
-            <ProductCard p={p}/>
+            <ProductCard p={p} onQuickView={setQuickViewId}/>
           </motion.div>))}
       </motion.div>
 
