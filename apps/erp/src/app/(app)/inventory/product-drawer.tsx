@@ -98,7 +98,7 @@ export function ProductDrawer({ open, onClose, product, kind, brands, branches, 
           <L t={`Short description (${(f.short_desc ?? "").length}/200)`}><input className="field" maxLength={200} value={f.short_desc ?? ""} onChange={(e) => set({ short_desc: e.target.value })} /></L>
           <L t="Description"><textarea rows={5} maxLength={2000} className="field" value={f.description ?? ""} onChange={(e) => set({ description: e.target.value })} /></L></>}
         {tab === "Images" && <><div className="grid grid-cols-3 gap-2">{(f.images ?? []).map((p: string, i: number) => <div key={p} className="group relative aspect-square overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
-          <img src={imgUrl(p)} alt="" className="h-full w-full object-contain" />{i === 0 && <span className="absolute left-1 top-1 rounded-full bg-gold-500 px-2 py-0.5 text-[10px] text-white">Main</span>}
+          <img src={imgUrl(p)} alt="" className="h-full w-full object-contain" />{i === 0 && <span className="absolute left-1 top-1 rounded-full bg-gold-600 px-2 py-0.5 text-[10px] text-white">Main</span>}
           <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-white/90 p-1 opacity-0 transition group-hover:opacity-100 max-sm:opacity-100">
             {i > 0 && <button title="Make main" onClick={() => set({ images: [p, ...f.images.filter((x: string) => x !== p)] })}><Star size={15} /></button>}<button title="Remove" onClick={() => set({ images: f.images.filter((x: string) => x !== p) })}><Trash2 size={15} className="text-rose-600" /></button></div></div>)}</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

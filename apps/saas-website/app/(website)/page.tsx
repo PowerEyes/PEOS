@@ -20,12 +20,12 @@ export default function LandingPage() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
                 href="/auth/signup"
-                className="bg-gold-500 hover:bg-gold-600 text-white px-8 py-4 rounded-lg font-semibold text-lg transition-colors"
+                className="bg-gold-600 hover:bg-gold-700 text-white px-8 py-4 rounded-lg font-semibold text-lg transition-colors"
               >
                 Start Free Trial
               </Link>
               <Link
-                href="/subscribe"
+                href="/auth/signup"
                 className="bg-navy-800 hover:bg-navy-700 text-white px-8 py-4 rounded-lg font-semibold text-lg transition-colors border border-gold-400"
               >
                 View Pricing
@@ -88,54 +88,8 @@ export default function LandingPage() {
               Choose the plan that fits your optical store size
             </p>
           </div>
-          <div className="grid md:grid-cols-3 gap-6">
-            <PricingCard
-              id="starter"
-              name="Starter"
-              price="₹999"
-              period="/month"
-              features={[
-                "1 branch",
-                "Up to 500 customers",
-                "POS & Sales",
-                "Basic inventory",
-                "Prescriptions",
-                "Basic reports",
-              ]}
-              isPopular={false}
-            />
-            <PricingCard
-              id="growth"
-              name="Growth"
-              price="₹2,499"
-              period="/month"
-              features={[
-                "Up to 3 branches",
-                "Unlimited customers",
-                "POS & Sales",
-                "Multi-branch inventory",
-                "Lab & Workshop",
-                "QC & Delivery",
-                "Advanced reports",
-                "GST invoicing",
-              ]}
-              isPopular={true}
-            />
-            <PricingCard
-              id="enterprise"
-              name="Enterprise"
-              price="₹7,499"
-              period="/month"
-              features={[
-                "Unlimited branches",
-                "Unlimited customers",
-                "Everything in Growth",
-                "White-label website",
-                "API access",
-                "Priority support",
-              ]}
-              isPopular={false}
-            />
+          <div className="text-center">
+            <Link href="/pricing" className="inline-block rounded-lg bg-navy-900 px-6 py-3 font-semibold text-white hover:bg-navy-800">See plans &amp; pricing</Link>
           </div>
         </div>
       </section>
@@ -147,7 +101,7 @@ export default function LandingPage() {
           <p className="text-navy-200 mb-8">Join hundreds of opticians using PowerOS</p>
           <Link
             href="/auth/signup"
-            className="bg-gold-500 hover:bg-gold-600 text-white px-8 py-4 rounded-lg font-semibold text-lg inline-block transition-colors"
+            className="bg-gold-600 hover:bg-gold-700 text-white px-8 py-4 rounded-lg font-semibold text-lg inline-block transition-colors"
           >
             Start Free Trial - No Credit Card Required
           </Link>
@@ -171,50 +125,6 @@ function FeatureCard({
       <div className="text-2xl mb-4">{icon}</div>
       <h3 className="text-lg font-bold text-navy-900 mb-2">{title}</h3>
       <p className="text-slate-600 text-sm">{desc}</p>
-    </div>
-  );
-}
-
-function PricingCard({
-  id,
-  name,
-  price,
-  period,
-  features,
-  isPopular,
-}: {
-  id: string;
-  name: string;
-  price: string;
-  period: string;
-  features: string[];
-  isPopular: boolean;
-}) {
-  return (
-    <div className={`p-6 rounded-xl border border-slate-200 ${isPopular ? "border-gold-500 bg-gold-50" : "bg-white"}`}>
-      <div className="flex items-baseline gap-2 mb-6">
-        <span className="text-3xl font-bold text-navy-900">{price}</span>
-        <span className="text-slate-600 text-sm">{period}</span>
-      </div>
-      <h3 className="text-lg font-bold text-navy-900 mb-4">{name}</h3>
-      <ul className="space-y-3 mb-6 text-sm text-slate-600">
-        {features.map((f, i) => (
-          <li key={i} className="flex items-start gap-2">
-            <span className="text-green-600">✓</span>
-            {f}
-          </li>
-        ))}
-      </ul>
-      <Link
-        href={`/subscribe?plan=${id}`}
-        className={`block w-full py-3 rounded-lg font-semibold text-center transition-colors ${
-          isPopular
-            ? "bg-navy-900 text-white hover:bg-navy-800 border border-gold-400"
-            : "bg-white text-navy-900 hover:bg-slate-50 border border-slate-200"
-        }`}
-      >
-        {isPopular ? "Choose Growth" : `Choose ${name}`}
-      </Link>
     </div>
   );
 }

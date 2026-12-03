@@ -14,10 +14,10 @@
     "test:e2e": "playwright test",
     "test:e2e:erp": "playwright test --project=erp",
     "test:e2e:web": "playwright test --project=web",
-    "staging:migrate": "node scripts/run-staging-migrations.mjs",
-    "staging:repairs": "node scripts/run-staging-migrations.mjs --repairs",
-    "staging:backup-drill": "node scripts/staging/backup-restore-drill.mjs",
-    "staging:rollback-drill": "node scripts/staging/bad-migration-drill.mjs"
+    "test:db": "bash scripts/test-db.sh",
+    "audit:links": "node scripts/audit-links.mjs",
+    "dev:website": "turbo dev --filter=@poweros/saas-website",
+    "dev:platform": "turbo dev --filter=poweros-saas-platform"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

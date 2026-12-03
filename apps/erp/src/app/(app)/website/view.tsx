@@ -433,6 +433,10 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
     </div>
     <div className="flex gap-1 rounded-2xl bg-white p-1 shadow-sm overflow-x-auto">
       <Link href="/website/pages" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">Pages &amp; Guides</Link>
+      <Link href="/website/blog" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">Blog</Link>
+      <Link href="/website/offers" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">Offers</Link>
+      <Link href="/website/seo" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">SEO</Link>
+      <Link href="/website/media" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">Media</Link>
       <Link href="/website/clinical" className="whitespace-nowrap rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600">Clinical services</Link>
       {TABS.map(t=><button key={t} onClick={()=>setTab(t)} className={`relative whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium ${tab===t?"text-white":"text-slate-600"}`}>
         {tab===t&&<motion.span layoutId="wtab" className="absolute inset-0 rounded-xl bg-navy-800"/>}<span className="relative">{t}</span></button>)}</div>

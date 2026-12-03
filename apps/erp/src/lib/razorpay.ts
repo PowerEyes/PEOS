@@ -136,3 +136,20 @@ export function nextPeriodEnd(interval: string, from: Date = new Date()): Date {
   return new Date(Date.UTC(targetY, targetM, Math.min(from.getUTCDate(), lastDay),
     from.getUTCHours(), from.getUTCMinutes(), from.getUTCSeconds(), from.getUTCMilliseconds()));
 }
+
+
+/** Refunds (part of) a captured payment. Amount in minor units; Razorpay returns the refund id. */
+export async function createRazorpayRefund(paymentId: string, amountMinor: number, notes: Record<string, string> = {}): Promise<{ id: string; status: string }> {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  if (!keyId) throw new Error("Razorpay is not configured: RAZORPAY_KEY_ID is missing.");
+  if (!/^pay_[A-Za-z0-9]+$/.test(paymentId)) throw new Error("Invalid payment id.");
+  if (!Number.isInteger(amountMinor) || amountMinor <= 0) throw new Error("Invalid refund amount.");
+  const res = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}/refund`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret()}`).toString("base64")}` },
+    body: JSON.stringify({ amount: amountMinor, notes }),
+  });
+  const body: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body?.error?.description || `Razorpay refund failed (${res.status}).`);
+  return { id: body.id, status: body.status };
+}

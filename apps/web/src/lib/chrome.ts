@@ -57,10 +57,16 @@ export async function getSiteChrome(preview = isPreviewRequest()): Promise<SiteC
     : sb.from("website_content").select("*").eq("is_active", true)
         .or(`valid_from.is.null,valid_from.lte.${today}`);
 
-  const [{ data: sections, error: secErr }, { data: content, error: conErr }] = await Promise.all([
+  // Logo uploaded under ERP → Company → Branding. A Studio-uploaded image still wins.
+  const brandQ = preview
+    ? scope(sb.from("org_settings").select("value").eq("key", "brand_logo_url"))
+    : sb.from("public_site_settings").select("value").eq("key", "brand_logo_url");
+  const [{ data: sections, error: secErr }, { data: content, error: conErr }, { data: brandRow }] = await Promise.all([
     scope(sb.from("website_sections").select("key,image_path,image_alt").in("key", [...KEYS])),
     scope(contentQuery.in("section", [...KEYS]).order("section").order("display_order")),
+    brandQ.maybeSingle(),
   ]);
+  const brandLogo = typeof brandRow?.value === "string" && /^https:\/\//i.test(brandRow.value.trim()) ? brandRow.value.trim() : null;
 
   // Fail-closed to the fallbacks: a broken query or a wiped registry must not
   // leave the storefront without a header.
@@ -98,7 +104,7 @@ export async function getSiteChrome(preview = isPreviewRequest()): Promise<SiteC
       title: r?.title || DEFAULT_LOGO.title,
       badge: r?.badge ?? DEFAULT_LOGO.badge,
       tagline: r?.subtitle || DEFAULT_LOGO.tagline,
-      image: s?.image_path ?? null,
+      image: s?.image_path ?? brandLogo,
       imageAlt: s?.image_alt ?? null,
     };
   }
@@ -170,9 +176,11 @@ export async function getSiteChrome(preview = isPreviewRequest()): Promise<SiteC
   const storeName = await getStoreName();
   return {
     announcement,
-    logo: logo ? { ...logo, title: logo.title || storeName } : null,
+    // The company name saved in the ERP is the source of truth for the header/footer brand.
+    // (Studio's seeded "POWER EYES / OPTICALS" text must not outlive a renamed company.)
+    logo: logo ? { ...logo, title: storeName, badge: logo.badge && !storeName.toLowerCase().includes(logo.badge.toLowerCase()) ? logo.badge : null } : null,
     nav,
-    footer: footer ? { ...footer, brand: { ...footer.brand, title: footer.brand.title || storeName } } : null,
+    footer: footer ? { ...footer, brand: { ...footer.brand, title: storeName } } : null,
     storeName,
   };
 }

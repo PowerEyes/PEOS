@@ -1,3 +1,4 @@
+import { PageKpis } from "@/components/PageKpis";
 import { getScopeCtx } from "@/lib/branch-scope";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SalesView } from "./view";
@@ -45,11 +46,18 @@ export default async function Page() {
       .eq("status", "active")
       .order("display_order"),
   ]);
+  // Derived payment / production / handover state per order (view added in the order-states batch).
+  const orderIds = ((s.data ?? []) as any[]).filter((x) => x.kind === "order").map((x) => x.id);
+  const { data: st } = orderIds.length ? await sb.from("sale_order_states").select("sale_id, production_state, fulfilment_state").in("sale_id", orderIds) : { data: [] as any[] };
+  const states = Object.fromEntries((st ?? []).map((x: any) => [x.sale_id, x]));
   const set = await getSettings();
   const days = set.quoteDays;
   return (
+    <>
+    <PageKpis kind="sales" />
     <SalesView
       sales={(s.data ?? []) as any}
+      states={states}
       products={(p.data ?? []) as any}
       customers={c.data ?? []}
       branches={b.data ?? []}
@@ -62,5 +70,6 @@ export default async function Page() {
       defaultSupplyType={set.defaultSupplyType}
       defaultStateOfSupply={set.defaultStateOfSupply}
     />
+    </>
   );
 }

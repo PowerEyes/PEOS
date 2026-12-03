@@ -1,67 +1,15 @@
 "use server";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { dbError } from "@poweros/business-rules";
-import {
-  canWriteSetting as canWriteSettingLocal,
-  canonicalSettingKey,
-  validateSettingValue as validateSettingValueLocal,
-  type SettingDefinition,
-} from "@poweros/settings";
 import { supabaseServer } from "@/lib/supabase/server";
 import { normalizeMapEmbed } from "@/lib/branch-map";
 import { assertSubscriptionWritable, subscriptionGate } from "@/lib/entitlements";
-import {
-  getSettingsSnapshot,
-  isSecretSettingKey,
-  loadSettingDefinition,
-  redactSettingValue,
-  settingStorageKeys,
-} from "@/lib/settings-catalog";
 import { z } from "zod";
-import {
-  splitReason,
-  withSource,
-  type SettingDiffRow,
-  type SettingWriteResult,
-  type SettingsActor,
-} from "./settings/governance";
 
 type R = { error?: string; ok?: string };
-type Entry = [string, unknown];
-type WriteOptions = {
-  source?: string;
-  reason?: string;
-  effectiveAt?: string | null;
-  /** Only used internally when an owner applies an approved request. */
-  allowApprovalBypass?: boolean;
-  actor?: SettingsActor;
-};
-
-const SETTINGS_TABLES = [
-  "org_settings",
-  "branch_settings",
-  "user_preferences",
-  "setting_change_requests",
-  "organizations",
-  "branches",
-  "message_templates",
-  "loyalty_rules",
-  "crm_settings",
-  "org_domains",
-  "role_permissions",
-  "platform_settings",
-];
 
 // Owner/admin gate shared by every settings mutation (also used by /company/*).
-export async function adminCtx(): Promise<
-  R & {
-    sb?: any;
-    orgId?: string;
-    userId?: string;
-    role?: string;
-    name?: string | null;
-  }
-> {
+export async function adminCtx(): Promise<R & { sb?: any; orgId?: string }> {
   const sb = supabaseServer();
   const {
     data: { user },
@@ -69,269 +17,28 @@ export async function adminCtx(): Promise<
   if (!user) return { error: "Not authenticated" };
   const { data: profile } = await sb
     .from("profiles")
-    .select("role_key, org_id, full_name")
+    .select("role_key, org_id")
     .eq("id", user.id)
     .single();
   if (!["owner", "admin"].includes(profile?.role_key ?? ""))
     return { error: "Only owners and admins can change settings." };
   if (!profile?.org_id)
     return { error: "No organisation linked to your account." };
-  return {
-    sb,
-    orgId: profile.org_id,
-    userId: user.id,
-    role: profile.role_key,
-    name: profile.full_name ?? null,
-  };
+  return { sb, orgId: profile.org_id };
 }
 
-function actorOf(ctx: {
-  orgId?: string;
-  userId?: string;
-  role?: string;
-  name?: string | null;
-}): SettingsActor | null {
-  if (!ctx.orgId || !ctx.userId) return null;
-  return {
-    orgId: ctx.orgId,
-    userId: ctx.userId,
-    role: ctx.role ?? "staff",
-    name: ctx.name ?? null,
-  };
-}
-
-function outcome(result: SettingWriteResult, message: string): R {
-  if (result.error) return { error: result.error };
-  if (result.proposed?.length) {
-    return {
-      ok: `${message} ${result.proposed.length} change request${result.proposed.length === 1 ? "" : "s"} sent for owner approval.`,
-    };
-  }
-  return { ok: message };
-}
-
-function isJsonValue(value: unknown): boolean {
-  if (value === undefined) return false;
-  try {
-    JSON.stringify(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Per-key authority: DB RPC first, code catalog as the pre-migration fallback. */
-async function assertCanWrite(
-  sb: any,
-  canonical: string,
-  definition: SettingDefinition | null,
-  actor: SettingsActor,
-): Promise<string | null> {
-  if (!definition) {
-    // Unknown keys fail open for module enforcement, but secret-looking keys
-    // are still refused and the settings admin gate has already passed.
-    return isSecretSettingKey(canonical, null)
-      ? "Secret-looking settings cannot be changed through this form."
-      : null;
-  }
-  if (definition.deprecated)
-    return `${definition.label} is deprecated and cannot be changed.`;
-  if (isSecretSettingKey(canonical, definition))
-    return "Secret values cannot be changed here — use the dedicated integration screen.";
-  if (definition.writeRole === "owner" && actor.role !== "owner")
-    return `Only the owner can change ${definition.label}.`;
-
-  const localAllowed = canWriteSettingLocal(definition, actor.role, []);
-  if (!localAllowed && !definition.writePermission)
-    return `Your role cannot change ${definition.label}.`;
-
-  let rpcAllowed: boolean | null = null;
-  try {
-    const { data, error } = await sb.rpc("can_write_setting", {
-      p_key: canonical,
-    });
-    if (!error && typeof data === "boolean") rpcAllowed = data;
-  } catch {
-    // Control-plane migration not applied yet: the catalog check above stands.
-  }
-  if (rpcAllowed === false || (rpcAllowed === null && !localAllowed))
-    return `Your role cannot change ${definition.label}.`;
-  return null;
-}
-
-/** Per-key validation: SQL helper first, package validator as fallback. */
-async function assertValidValue(
-  sb: any,
-  canonical: string,
-  value: unknown,
-  definition: SettingDefinition | null,
-): Promise<string | null> {
-  if (!isJsonValue(value)) return "That value cannot be saved.";
-  if (!definition) {
-    return value === null ? "A value is required." : null;
-  }
-  try {
-    const { data, error } = await sb.rpc("validate_setting_value", {
-      p_key: canonical,
-      p_value: value,
-    });
-    if (!error && typeof data === "boolean")
-      return data
-        ? null
-        : `Invalid value for ${definition.label}: check the expected type.`;
-  } catch {
-    // Fall through to the same rules in @poweros/settings.
-  }
-  const check = validateSettingValueLocal(definition, value);
-  return check.ok
-    ? null
-    : `Invalid value for ${definition.label}: ${check.error ?? "validation failed"}.`;
-}
-
-function revalidateSetting(
-  orgId: string,
-  canonical: string,
-  definition: SettingDefinition | null,
-): void {
-  revalidatePath("/settings");
-  revalidateTag(`settings:${orgId}`);
-  if (definition?.isPublic) {
-    revalidateTag(`storefront:${orgId}`);
-  }
-  for (const path of definition?.revalidatePaths ?? []) {
-    if (typeof path === "string" && /^\/[\w\-/[\].]*$/.test(path))
-      revalidatePath(path);
-  }
-}
-
-async function upsertChangeRequest(
-  sb: any,
-  orgId: string,
-  canonical: string,
-  value: unknown,
-  actor: SettingsActor,
-  options: WriteOptions,
-): Promise<{ error?: string; id?: string }> {
-  const reason = withSource(options.reason, options.source ?? "settings-ui");
-  const payload = {
-    org_id: orgId,
-    key: canonical,
-    proposed_value: value,
-    requested_by: actor.userId,
-    status: "pending",
-    reason,
-    effective_at: options.effectiveAt ?? null,
-    decided_at: null,
-    approved_by: null,
-  };
-  const { data: existing } = await sb
-    .from("setting_change_requests")
-    .select("id")
-    .eq("org_id", orgId)
-    .eq("key", canonical)
-    .eq("status", "pending")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (existing?.id) {
-    const { error } = await sb
-      .from("setting_change_requests")
-      .update({ ...payload, status: "pending" })
-      .eq("id", existing.id);
-    return error ? { error: dbError(error.message) } : { id: existing.id };
-  }
-  const { data: inserted, error } = await sb
-    .from("setting_change_requests")
-    .insert(payload)
-    .select("id")
-    .maybeSingle();
-  return error
-    ? { error: dbError(error.message) }
-    : { id: (inserted as { id?: string } | null)?.id };
-}
-
-/**
- * One governed write path for every settings writer. Legacy org_settings keys
- * stay authoritative for SQL readers until place_sale/next_code are verified;
- * canonical keys are written alongside them for the catalog resolver.
- */
+// Upsert key/value rows — org_settings PK is (org_id, key). Exported for the
+// /company/* actions; callers pass an explicit allow-list of keys.
 export async function putKeys(
   sb: any,
   orgId: string,
-  entries: Entry[],
-  options: WriteOptions = {},
-): Promise<SettingWriteResult> {
-  let actor = options.actor;
-  if (!actor) {
-    const ctx = await adminCtx();
-    const derived = actorOf(ctx);
-    if (ctx.error || !derived) return { error: ctx.error ?? "Not authenticated" };
-    actor = derived;
-  }
-
-  const definitions = new Map<string, SettingDefinition | null>();
-  const rows = new Map<string, { org_id: string; key: string; value: unknown }>();
-  const seen = new Set<string>();
-  const applied: string[] = [];
-  const proposed: string[] = [];
-
-  for (const [rawKey, value] of entries) {
-    const canonical = canonicalSettingKey(String(rawKey));
-    if (seen.has(canonical)) continue;
-    seen.add(canonical);
-    let definition = definitions.get(canonical);
-    if (definition === undefined) {
-      definition = await loadSettingDefinition(sb, canonical);
-      definitions.set(canonical, definition);
-    }
-
-    const denied = await assertCanWrite(sb, canonical, definition, actor);
-    if (denied) return { error: denied, applied, proposed };
-    const invalid = await assertValidValue(sb, canonical, value, definition);
-    if (invalid) return { error: invalid, applied, proposed };
-
-    if (definition?.requiresApproval && !options.allowApprovalBypass) {
-      const request = await upsertChangeRequest(
-        sb,
-        orgId,
-        canonical,
-        value,
-        actor,
-        options,
-      );
-      if (request.error) return { error: request.error, applied, proposed };
-      proposed.push(canonical);
-      continue;
-    }
-
-    for (const storageKey of settingStorageKeys(canonical, definition)) {
-      rows.set(storageKey, { org_id: orgId, key: storageKey, value });
-    }
-    applied.push(canonical);
-  }
-
-  const stored = [...rows.values()];
-  if (stored.length) {
-    const { error } = await sb
-      .from("org_settings")
-      .upsert(stored, { onConflict: "org_id,key" });
-    if (error) return { error: dbError(error.message), applied, proposed };
-  }
-  for (const key of [...applied, ...proposed]) {
-    revalidateSetting(orgId, key, definitions.get(key) ?? null);
-  }
-  return { applied, proposed };
-}
-
-async function governedWrite(
-  entries: Entry[],
-  options: WriteOptions = {},
-): Promise<SettingWriteResult> {
-  const a = await adminCtx();
-  if (a.error || !a.sb || !a.orgId) return { error: a.error ?? "Not authenticated" };
-  const actor = actorOf(a);
-  if (!actor) return { error: "No organisation linked to your account." };
-  return putKeys(a.sb, a.orgId, entries, { ...options, actor });
+  entries: Array<[string, any]>,
+): Promise<string | null> {
+  const rows = entries.map(([key, value]) => ({ org_id: orgId, key, value }));
+  const { error } = await sb
+    .from("org_settings")
+    .upsert(rows, { onConflict: "org_id,key" });
+  return error ? dbError(error.message) : null;
 }
 
 export async function saveSettings(
@@ -347,7 +54,9 @@ export async function saveSettings(
   }>,
 ): Promise<R> {
   const gate = await subscriptionGate(); if (gate) return gate;
-  const entries: Entry[] = [];
+  const a = await adminCtx();
+  if (a.error || !a.sb) return { error: a.error };
+  const entries: Array<[string, any]> = [];
   if (data.gst !== undefined) entries.push(["gst_enabled", !!data.gst]);
   if (data.gstin !== undefined) {
     const gstin = (data.gstin ?? "").trim().toUpperCase();
@@ -385,10 +94,10 @@ export async function saveSettings(
     entries.push(["default_state_of_supply", state]);
   }
   if (!entries.length) return { error: "Nothing to save." };
-  return outcome(
-    await governedWrite(entries, { source: "settings-form" }),
-    "Settings saved successfully.",
-  );
+  const err = await putKeys(a.sb, a.orgId!, entries);
+  if (err) return { error: err };
+  revalidatePath("/settings");
+  return { ok: "Settings saved successfully." };
 }
 
 export async function saveBusinessProfile(data: {
@@ -670,33 +379,33 @@ export async function saveWebsiteContact(data: {
   instagram: string;
 }): Promise<R> {
   const gate = await subscriptionGate(); if (gate) return gate;
+  const a = await adminCtx();
+  if (a.error || !a.sb) return { error: a.error };
   const wa = (data.whatsappNumber ?? "").replace(/\D/g, "");
   if (wa && wa.length < 10)
     return {
       error:
         "Enter a valid WhatsApp number (with country code, e.g. 919840496404).",
     };
-  return outcome(
-    await governedWrite(
-      [
-        ["whatsapp_number", wa],
-        ["instagram", (data.instagram ?? "").trim()],
-      ],
-      { source: "settings-website" },
-    ),
-    "Website contact details saved.",
-  );
+  const err = await putKeys(a.sb, a.orgId!, [
+    ["whatsapp_number", wa],
+    ["instagram", (data.instagram ?? "").trim()],
+  ]);
+  if (err) return { error: err };
+  revalidatePath("/settings");
+  return { ok: "Website contact details saved." };
 }
 
 export async function saveAnalytics(analyticsId: string): Promise<R> {
   const gate = await subscriptionGate(); if (gate) return gate;
-  return outcome(
-    await governedWrite(
-      [["analytics_id", (analyticsId ?? "").trim()]],
-      { source: "settings-integrations" },
-    ),
-    "Analytics ID saved.",
-  );
+  const a = await adminCtx();
+  if (a.error || !a.sb) return { error: a.error };
+  const err = await putKeys(a.sb, a.orgId!, [
+    ["analytics_id", (analyticsId ?? "").trim()],
+  ]);
+  if (err) return { error: err };
+  revalidatePath("/settings");
+  return { ok: "Analytics ID saved." };
 }
 
 export async function saveTemplate(data: {
@@ -851,364 +560,16 @@ export async function savePrefixes(
   prefixes: Record<string, string>,
 ): Promise<R> {
   const gate = await subscriptionGate(); if (gate) return gate;
+  const a = await adminCtx();
+  if (a.error || !a.sb) return { error: a.error };
   const clean: Record<string, string> = {};
   for (const [k, v] of Object.entries(prefixes ?? {})) {
     const key = k.trim();
     const val = (v ?? "").trim();
     if (key) clean[key] = val;
   }
-  return outcome(
-    await governedWrite([["code_prefixes", clean]], {
-      source: "settings-prefixes",
-    }),
-    "Code prefixes saved. New codes use them immediately.",
-  );
-}
-
-// ── Settings governance: proposals, decisions, import/export, rollback ───────
-
-export async function proposeSettingChange(
-  key: string,
-  value: unknown,
-  reason?: string,
-  effectiveAt?: string | null,
-): Promise<R & { id?: string }> {
-  const gate = await subscriptionGate(); if (gate) return gate;
-  const a = await adminCtx();
-  if (a.error || !a.sb || !a.orgId) return { error: a.error ?? "Not authenticated" };
-  const actor = actorOf(a);
-  if (!actor) return { error: "No organisation linked to your account." };
-  const canonical = canonicalSettingKey(String(key ?? ""));
-  if (!canonical) return { error: "Choose a setting." };
-  const definition = await loadSettingDefinition(a.sb, canonical);
-  if (!definition) return { error: "Unknown setting key." };
-  const denied = await assertCanWrite(a.sb, canonical, definition, actor);
-  if (denied) return { error: denied };
-  const invalid = await assertValidValue(a.sb, canonical, value, definition);
-  if (invalid) return { error: invalid };
-  const request = await upsertChangeRequest(
-    a.sb,
-    a.orgId,
-    canonical,
-    value,
-    actor,
-    { reason, effectiveAt, source: "proposal-form" },
-  );
-  if (request.error) return { error: request.error };
+  const err = await putKeys(a.sb, a.orgId!, [["code_prefixes", clean]]);
+  if (err) return { error: err };
   revalidatePath("/settings");
-  revalidateTag(`settings:${a.orgId}`);
-  return { ok: "Change request submitted for approval.", id: request.id };
-}
-
-async function loadChangeRequest(sb: any, orgId: string, id: string): Promise<any | null> {
-  const { data } = await sb
-    .from("setting_change_requests")
-    .select(
-      "id,org_id,key,proposed_value,requested_by,approved_by,status,reason,effective_at,created_at,decided_at",
-    )
-    .eq("id", id)
-    .eq("org_id", orgId)
-    .maybeSingle();
-  return data ?? null;
-}
-
-export async function approveSettingChange(
-  id: string,
-  reason?: string,
-): Promise<R> {
-  const gate = await subscriptionGate(); if (gate) return gate;
-  const a = await adminCtx();
-  if (a.error || !a.sb || !a.orgId) return { error: a.error ?? "Not authenticated" };
-  const actor = actorOf(a);
-  if (!actor) return { error: "No organisation linked to your account." };
-  const request = await loadChangeRequest(a.sb, a.orgId, String(id ?? ""));
-  if (!request) return { error: "Change request not found." };
-  if (!["pending", "approved"].includes(request.status))
-    return { error: "That request has already been decided." };
-
-  const canonical = canonicalSettingKey(String(request.key));
-  const definition = await loadSettingDefinition(a.sb, canonical);
-  const denied = await assertCanWrite(a.sb, canonical, definition, actor);
-  if (denied) return { error: denied };
-  const invalid = await assertValidValue(
-    a.sb,
-    canonical,
-    request.proposed_value,
-    definition,
-  );
-  if (invalid) return { error: invalid };
-
-  const decidedAt = new Date().toISOString();
-  const effectiveAt =
-    typeof request.effective_at === "string" ? request.effective_at : null;
-  // effective_at is recorded on the decision; the approval itself applies the
-  // value now so a request can never get stuck in a scheduled state.
-  const written = await putKeys(
-    a.sb,
-    a.orgId,
-    [[canonical, request.proposed_value]],
-    {
-      actor,
-      allowApprovalBypass: true,
-      source: `approval:${request.id}`,
-      reason: reason ?? splitReason(request.reason).reason ?? undefined,
-    },
-  );
-  if (written.error) return { error: written.error };
-  const { error } = await a.sb
-    .from("setting_change_requests")
-    .update({
-      status: "applied",
-      approved_by: actor.userId,
-      decided_at: decidedAt,
-      effective_at: effectiveAt ?? decidedAt,
-    })
-    .eq("id", request.id);
-  if (error) return { error: dbError(error.message) };
-  revalidatePath("/settings");
-  revalidateTag(`settings:${a.orgId}`);
-  return {
-    ok: `Approved and applied ${canonical}. Previous value is available in the rollback history.`,
-  };
-}
-
-export async function rejectSettingChange(
-  id: string,
-  reason?: string,
-): Promise<R> {
-  const a = await adminCtx();
-  if (a.error || !a.sb || !a.orgId) return { error: a.error ?? "Not authenticated" };
-  const actor = actorOf(a);
-  if (!actor) return { error: "No organisation linked to your account." };
-  const request = await loadChangeRequest(a.sb, a.orgId, String(id ?? ""));
-  if (!request) return { error: "Change request not found." };
-  if (!["pending", "approved"].includes(request.status))
-    return { error: "That request has already been decided." };
-  const canonical = canonicalSettingKey(String(request.key));
-  const definition = await loadSettingDefinition(a.sb, canonical);
-  if (definition?.writeRole === "owner" && actor.role !== "owner")
-    return { error: "Only the owner can decide this request." };
-  const original = splitReason(request.reason);
-  const note = (reason ?? "").trim().slice(0, 600);
-  const storedReason = withSource(
-    [original.reason, note ? `Rejected: ${note}` : null].filter(Boolean).join(" · "),
-    "reject",
-  );
-  const { error } = await a.sb
-    .from("setting_change_requests")
-    .update({
-      status: "rejected",
-      approved_by: actor.userId,
-      decided_at: new Date().toISOString(),
-      reason: storedReason,
-    })
-    .eq("id", request.id);
-  if (error) return { error: dbError(error.message) };
-  revalidatePath("/settings");
-  revalidateTag(`settings:${a.orgId}`);
-  return { ok: "Change request rejected." };
-}
-
-type ExportResult = {
-  error?: string;
-  ok?: string;
-  values?: Record<string, unknown>;
-  redacted?: string[];
-  exportedAt?: string;
-};
-
-export async function exportSettings(): Promise<ExportResult> {
-  const a = await adminCtx();
-  if (a.error || !a.sb || !a.orgId) return { error: a.error ?? "Not authenticated" };
-  const snapshot = await getSettingsSnapshot({
-    client: a.sb,
-    context: { orgId: a.orgId },
-  });
-  const values: Record<string, unknown> = {};
-  const redacted: string[] = [];
-  for (const definition of snapshot.definitions) {
-    if (isSecretSettingKey(definition.key, definition)) {
-      redacted.push(definition.key);
-      continue;
-    }
-    const value = snapshot.values[definition.key];
-    if (value !== undefined)
-      values[definition.key] = redactSettingValue(definition.key, value, definition);
-  }
-  return {
-    ok: "Export ready. Secret settings are excluded.",
-    values,
-    redacted,
-    exportedAt: new Date().toISOString(),
-  };
-}
-
-function parseImportValues(input: unknown): Record<string, unknown> | null {
-  let source = input;
-  if (typeof source === "string") {
-    try {
-      source = JSON.parse(source);
-    } catch {
-      return null;
-    }
-  }
-  if (!source || typeof source !== "object" || Array.isArray(source)) return null;
-  const candidate = source as Record<string, unknown>;
-  const nested = candidate.values;
-  if (nested && typeof nested === "object" && !Array.isArray(nested))
-    return nested as Record<string, unknown>;
-  return candidate;
-}
-
-async function buildSettingDiff(
-  sb: any,
-  orgId: string,
-  input: unknown,
-): Promise<{ error?: string; diff: SettingDiffRow[]; clean: Entry[] }> {
-  const values = parseImportValues(input);
-  if (!values) return { error: "Paste a JSON object of setting values.", diff: [], clean: [] };
-  const snapshot = await getSettingsSnapshot({
-    client: sb,
-    context: { orgId },
-  });
-  const labels = new Map(snapshot.definitions.map((d) => [d.key, d.label]));
-  const diff: SettingDiffRow[] = [];
-  const clean: Entry[] = [];
-  for (const [rawKey, value] of Object.entries(values)) {
-    const canonical = canonicalSettingKey(rawKey);
-    const definition = await loadSettingDefinition(sb, canonical);
-    const label = definition?.label ?? labels.get(canonical) ?? canonical;
-    if (isSecretSettingKey(canonical, definition)) {
-      diff.push({
-        key: canonical,
-        label,
-        status: "secret",
-        oldValue: "[redacted]",
-        newValue: "[redacted]",
-        message: "Secret settings are never imported or exported.",
-      });
-      continue;
-    }
-    const invalid = await assertValidValue(sb, canonical, value, definition);
-    if (invalid) {
-      diff.push({
-        key: canonical,
-        label,
-        status: "invalid",
-        oldValue: redactSettingValue(
-          canonical,
-          snapshot.values[canonical] ?? snapshot.rawValues[canonical],
-          definition,
-        ),
-        newValue: redactSettingValue(canonical, value, definition),
-        message: invalid,
-      });
-      continue;
-    }
-    const oldValue = redactSettingValue(
-      canonical,
-      snapshot.values[canonical] ?? snapshot.rawValues[canonical],
-      definition,
-    );
-    const newValue = redactSettingValue(canonical, value, definition);
-    const status: SettingDiffRow["status"] =
-      JSON.stringify(oldValue) === JSON.stringify(newValue)
-        ? "unchanged"
-        : definition
-          ? oldValue === undefined
-            ? "added"
-            : "changed"
-          : "unknown";
-    diff.push({ key: canonical, label, status, oldValue, newValue });
-    if (status !== "unchanged") clean.push([canonical, value]);
-  }
-  return { diff, clean };
-}
-
-export async function diffSettings(input: {
-  values: Record<string, unknown> | string;
-}): Promise<{ error?: string; diff: SettingDiffRow[] }> {
-  const a = await adminCtx();
-  if (a.error || !a.sb || !a.orgId) return { error: a.error ?? "Not authenticated", diff: [] };
-  const result = await buildSettingDiff(a.sb, a.orgId, input?.values);
-  return { error: result.error, diff: result.diff };
-}
-
-export async function importSettings(input: {
-  values: Record<string, unknown> | string;
-  dryRun?: boolean;
-  reason?: string;
-}): Promise<R & { diff: SettingDiffRow[] }> {
-  const a = await adminCtx();
-  if (a.error || !a.sb || !a.orgId)
-    return { error: a.error ?? "Not authenticated", diff: [] };
-  const actor = actorOf(a);
-  if (!actor) return { error: "No organisation linked to your account.", diff: [] };
-  const result = await buildSettingDiff(a.sb, a.orgId, input?.values);
-  if (result.error) return { error: result.error, diff: result.diff };
-  if (input?.dryRun || !result.clean.length) {
-    return {
-      ok: input?.dryRun
-        ? "Preview only — nothing was applied."
-        : "No changes to apply.",
-      diff: result.diff,
-    };
-  }
-  const gate = await subscriptionGate(); if (gate) return { ...gate, diff: result.diff };
-  const written = await putKeys(a.sb, a.orgId, result.clean, {
-    actor,
-    source: "settings-import",
-    reason: input?.reason,
-  });
-  return { ...outcome(written, "Import applied."), diff: result.diff };
-}
-
-async function loadHistoryRow(sb: any, orgId: string, id: string): Promise<any | null> {
-  const columns =
-    "id,org_id,user_id,setting_key,table_name,action,old_data,new_data,at";
-  const view = await sb
-    .from("settings_change_history")
-    .select(columns)
-    .eq("id", id)
-    .maybeSingle();
-  if (!view.error && view.data?.org_id === orgId) return view.data;
-  const fallback = await sb
-    .from("audit_log")
-    .select(columns.replace("setting_key,", ""))
-    .eq("id", id)
-    .maybeSingle();
-  return fallback.data?.org_id === orgId ? fallback.data : null;
-}
-
-export async function rollbackSettingChange(
-  input: string | { id: string },
-): Promise<R> {
-  const gate = await subscriptionGate(); if (gate) return gate;
-  const a = await adminCtx();
-  if (a.error || !a.sb || !a.orgId) return { error: a.error ?? "Not authenticated" };
-  const actor = actorOf(a);
-  if (!actor) return { error: "No organisation linked to your account." };
-  const id = typeof input === "string" ? input : input?.id;
-  if (!id) return { error: "Choose a history entry." };
-  const row = await loadHistoryRow(a.sb, a.orgId, String(id));
-  if (!row) return { error: "History entry not found." };
-
-  // Only org_settings UPDATE/DELETE rows carry a directly restorable value.
-  if (row.table_name !== "org_settings" || row.action === "INSERT")
-    return { error: "This change cannot be rolled back automatically." };
-  const data = row.old_data && typeof row.old_data === "object" ? row.old_data : null;
-  const rawKey = data?.key ?? row.setting_key;
-  if (!rawKey || data?.value === undefined || data?.value === null)
-    return { error: "No previous value is recorded for this change." };
-  const canonical = canonicalSettingKey(String(rawKey));
-  const definition = await loadSettingDefinition(a.sb, canonical);
-  if (isSecretSettingKey(canonical, definition))
-    return { error: "Secret values cannot be rolled back through this form." };
-
-  const written = await putKeys(a.sb, a.orgId, [[canonical, data.value]], {
-    actor,
-    source: `rollback:${String(id)}`,
-    reason: "Restored previous value from change history",
-  });
-  return outcome(written, "Previous value restored.");
+  return { ok: "Code prefixes saved. New codes use them immediately." };
 }

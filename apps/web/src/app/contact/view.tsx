@@ -81,7 +81,7 @@ export function ContactView({ stores: STORES, faqs: FAQS, hours, title, subtitle
               </div>
               <label className="block"><span className="text-xs font-medium text-slate-600 mb-1 block">Message *</span>
                 <textarea value={f.msg} onChange={e=>setF({...f,msg:e.target.value})} required rows={4} placeholder="Type your message here..." className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none focus:border-navy-700 resize-none"/></label>
-              <button disabled={busy} className="w-full rounded-lg bg-gold-500 py-3.5 text-sm font-bold text-white hover:bg-gold-600 transition disabled:opacity-60">{busy?"Sending…":"Send Message →"}</button>
+              <button disabled={busy} className="w-full rounded-lg bg-gold-600 py-3.5 text-sm font-bold text-white hover:bg-gold-700 transition disabled:opacity-60">{busy?"Sending…":"Send Message →"}</button>
             </form>
           </div>
 

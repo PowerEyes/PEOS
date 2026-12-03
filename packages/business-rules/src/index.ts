@@ -7,3 +7,7 @@ export * from "./inventory";
 export * from "./gst";
 // Raw database error → message a person can act on (dbError)
 export * from "./errors";
+export * from "./rx-ocr";
+
+export * from "./ocr-consent";
+export * from "./help-articles";

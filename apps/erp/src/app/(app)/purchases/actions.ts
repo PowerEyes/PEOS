@@ -135,7 +135,7 @@ export async function cancelPO(id: string): Promise<R> {
 }
 
 /** GRN: books stock into the PO's branch and upserts the linked purchase invoice. */
-export async function receivePO(id: string, incoming: { product_id: string; qty: number }[], note?: string): Promise<R> {
+export async function receivePO(id: string, incoming: { product_id: string; qty: number }[], note?: string, key?: string): Promise<R> {
   const gate = await subscriptionGate(); if (gate) return gate;
   const ctx = await me(); if ("error" in ctx) return { error: ctx.error };
   const { sb, user, orgId } = ctx;
@@ -157,50 +157,13 @@ export async function receivePO(id: string, incoming: { product_id: string; qty:
   }
   if (!byProduct.size) return { error: "Enter the quantities received against at least one line." };
 
-  let updated: any[];
-  try {
-    updated = lines.map((l) => {
-      const want = byProduct.get(l.product_id);
-      if (want === undefined) return l;
-      const remaining = (Number(l.qty) || 0) - (Number(l.received_qty) || 0);
-      if (want > remaining) throw new Error(`Only ${remaining} of ${l.qty} unit(s) of ${l.description ?? l.sku} remain to receive on ${po.po_no}.`);
-      return { ...l, received_qty: (Number(l.received_qty) || 0) + want };
-    });
-  } catch (e: any) {
-    return { error: e.message };
-  }
+  // Atomic + idempotent: stock, PO lines and the GRN are written in one DB transaction.
+  const { data: rcv, error: eRcv } = await sb.rpc("receive_po_goods", { p_po: id, p_lines: [...byProduct].map(([product_id, qty]) => ({ product_id, qty })), p_note: note || null, p_key: key ?? null });
+  if (eRcv) return { error: dbError(eRcv.message) };
+  if ((rcv as any)?.duplicate) return { ok: `${po.po_no}: this receipt was already recorded` };
+  const updated: any[] = (rcv as any).lines;
   const receivedLines = updated.filter((l) => (Number(l.received_qty) || 0) > 0);
-  const fullyReceived = updated.every((l) => (Number(l.received_qty) || 0) >= (Number(l.qty) || 0));
-
-  try {
-    // Stock into this branch only (branch isolation).
-    for (const [product_id, qty] of byProduct) {
-      const { error } = await sb.from("stock_movements").insert({
-        org_id: orgId, branch_id: po.branch_id, product_id, delta: qty,
-        reason: "purchase", note: `PO ${po.po_no}`,
-      });
-      if (error) throw new Error(error.message);
-    }
-  } catch (e: any) {
-    return { error: dbError(e.message) };
-  }
-
-  const { error: e2 } = await sb.from("purchase_orders").update({
-    lines: updated,
-    status: fullyReceived ? "received" : "partially_received",
-    received_at: fullyReceived ? new Date().toISOString() : po.received_at,
-  }).eq("id", id).eq("org_id", orgId);
-  if (e2) return { error: dbError(e2.message) };
-
-  const { error: e3 } = await sb.from("purchase_order_receipts").insert({
-    org_id: orgId, po_id: po.id, branch_id: po.branch_id,
-    lines: [...byProduct].map(([product_id, qty]) => {
-      const l = lines.find((x) => x.product_id === product_id);
-      return { product_id, qty, rate: Number(l?.rate) || 0 };
-    }),
-    note: note || null, received_by: user.id,
-  });
-  if (e3) return { error: dbError(e3.message) };
+  const fullyReceived = !!(rcv as any).fully_received;
 
   // Book the supplier liability for everything received so far.
   const invLines = receivedLines.map((l) => ({

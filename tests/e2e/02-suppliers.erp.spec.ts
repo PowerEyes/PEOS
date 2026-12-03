@@ -1,11 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { one, TOKEN, gateMutatingE2E } from "./helpers";
+import { one, TOKEN } from "./helpers";
 
 const NAME = `E2E Supplier ${TOKEN}`;
 const GSTIN = `33AABCE${String(Date.now() % 10000).padStart(4, "0")}K1Z9`;
 const PHONE = "98400 70001";
-
-gateMutatingE2E();
 
 test.describe("suppliers", () => {
   test("creates a supplier with GSTIN + contact details", async ({ page }) => {

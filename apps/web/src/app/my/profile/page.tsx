@@ -72,7 +72,7 @@ export default function ProfilePage() {
           {ok && <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-700">✓ {ok}</div>}
           <div className="flex gap-3 pt-2">
             <Link href="/my" className="rounded-lg border border-slate-200 px-6 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</Link>
-            <button disabled={busy} className="flex-1 rounded-lg bg-gold-500 py-3 text-sm font-bold text-white hover:bg-gold-600 transition disabled:opacity-60">{busy?"Saving…":"Save Changes"}</button>
+            <button disabled={busy} className="flex-1 rounded-lg bg-gold-600 py-3 text-sm font-bold text-white hover:bg-gold-700 transition disabled:opacity-60">{busy?"Saving…":"Save Changes"}</button>
           </div>
         </form>
       </div>

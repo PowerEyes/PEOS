@@ -76,6 +76,8 @@ export const DEFAULT_NAV: NavItem[] = [
   { label: "Lens & Coatings", href: "/lenses" },
   { label: "Offers", href: "/offers" },
   { label: "Eye Test", href: "/eye-test" },
+  { label: "Vision Check", href: "/vision-check" },
+  { label: "Lens Quality Check", href: "/quality-check" },
   { label: "About Us", href: "/about" },
 ];
 
@@ -118,6 +120,9 @@ export const DEFAULT_FOOTER: FooterChrome = {
       { label: "FAQs", href: "/faq" },
       { label: "Privacy Policy", href: "/privacy" },
       { label: "Terms of Service", href: "/terms" },
+      { label: "Shipping & Delivery", href: "/shipping" },
+      { label: "Warranty", href: "/warranty" },
+      { label: "Prescription Disclaimer", href: "/prescription-disclaimer" },
     ]},
   ],
   trust: ["100% Genuine Products", "Prescription Verified", "Free Adjustments", "Easy Returns", "Secure Payments", "Dedicated Support"],

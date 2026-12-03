@@ -1,3 +1,4 @@
+import { PageKpis } from "@/components/PageKpis";
 import { getScopeCtx } from "@/lib/branch-scope";
 import { supabaseServer } from "@/lib/supabase/server";
 import { RepairsView } from "./view";
@@ -12,5 +13,5 @@ export default async function Page({ searchParams }: { searchParams: { new?: str
   // intake form with that customer already selected.
   const openNew = !!searchParams.new;
   const initialCustomer = openNew ? (searchParams.customer ?? "") : "";
-  return <RepairsView repairs={(repairs??[]) as any} customers={customers??[]} branches={branches??[]} openNew={openNew} initialCustomer={initialCustomer} />;
+  return <><PageKpis kind="repairs" /><RepairsView repairs={(repairs??[]) as any} customers={customers??[]} branches={branches??[]} openNew={openNew} initialCustomer={initialCustomer} /></>;
 }

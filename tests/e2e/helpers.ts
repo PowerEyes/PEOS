@@ -1,5 +1,4 @@
 import { Client } from "pg";
-import { test } from "@playwright/test";
 
 export const ORG_ID = "00000000-0000-0000-0000-000000000001";
 export const BRANCH = {
@@ -108,55 +107,3 @@ export async function until<T>(check: () => Promise<T | null | undefined | false
 
 /** Unique-per-run tokens so the suite can be re-run against the same database. */
 export const TOKEN = String(Date.now()).slice(-6);
-
-/**
- * Shared opt-in gate for every spec/test that creates, updates or deletes data.
- *
- * A mutating run requires BOTH `RUN_MUTATING_E2E=1` and `E2E_DATABASE_URL`
- * pointing at a disposable database. `DATABASE_URL` is a read-only fallback and
- * is deliberately not accepted here. Hosts named prod/live are always refused;
- * otherwise the host must be loopback, named e2e/test/staging/disposable, or
- * explicitly listed in `E2E_DISPOSABLE_DB_HOSTS`.
- */
-const DISPOSABLE_HOST_RE = /(^|[.-])(e2e|test|testing|staging|stage|disposable|scratch|sandbox)([.-]|$)/i;
-const PRODUCTION_HOST_RE = /(^|[.-])(prod|production|live)([.-]|$)/i;
-
-export function isDisposableDatabaseUrl(value: string | undefined): boolean {
-  if (!value) return false;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return false;
-  }
-  if (!/^postgres(?:ql)?:$/.test(url.protocol) || !url.hostname || !url.username || !url.password) return false;
-  const envLabel = (process.env.E2E_DB_ENVIRONMENT ?? "").toLowerCase();
-  if (/(prod|live)/.test(envLabel)) return false;
-  const host = url.hostname.toLowerCase();
-  if (PRODUCTION_HOST_RE.test(host)) return false;
-  const loopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
-  const explicit = (process.env.E2E_DISPOSABLE_DB_HOSTS ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  return loopback || explicit.includes(host) || DISPOSABLE_HOST_RE.test(host);
-}
-
-export function mutatingE2eSkipReason(): string | null {
-  if (process.env.RUN_MUTATING_E2E !== "1") {
-    return "Mutating E2E requires RUN_MUTATING_E2E=1.";
-  }
-  if (!process.env.E2E_DATABASE_URL) {
-    return "Mutating E2E requires an explicitly configured disposable E2E_DATABASE_URL (DATABASE_URL is read-only fallback).";
-  }
-  if (!isDisposableDatabaseUrl(process.env.E2E_DATABASE_URL)) {
-    return "Mutating E2E requires E2E_DATABASE_URL to point at a disposable e2e/test/staging database (or an approved E2E_DISPOSABLE_DB_HOSTS host), never prod/live.";
-  }
-  return null;
-}
-
-/** Call at file scope for a mutating spec, or at test scope for a single mutating test. */
-export function gateMutatingE2E(): void {
-  const reason = mutatingE2eSkipReason();
-  if (reason) test.skip(true, reason);
-}

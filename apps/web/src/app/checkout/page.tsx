@@ -21,6 +21,19 @@ import { waHref } from "@/lib/wa";
 
 declare const Razorpay: any;
 
+const STATES = [
+  "Tamil Nadu",
+  "Andhra Pradesh",
+  "Karnataka",
+  "Kerala",
+  "Maharashtra",
+  "Delhi",
+  "Gujarat",
+  "Rajasthan",
+  "West Bengal",
+  "Other",
+];
+
 /** 4-step tracker on the success screen, fed live by /api/track-order. */
 const TRACK_STEPS = ["Order Placed", "Preparing", "Ready", "Delivered"];
 function trackIndex(status?: string) {
@@ -40,7 +53,7 @@ function trackIndex(status?: string) {
 
 export default function CheckoutPage() {
   const { state, total, subtotal, clear, count, loaded } = useCart();
-  const { whatsappNumber, deliveryFee, freeShippingThreshold, themeAccent, currency, states } = useSite();
+  const { whatsappNumber } = useSite();
   const router = useRouter();
   const [step, setStep] = useState<"details" | "payment" | "success">(
     "details",
@@ -59,20 +72,13 @@ export default function CheckoutPage() {
     state: "",
     pincode: "",
   });
-  const [stateOptions, setStateOptions] = useState<string[]>(states);
+  const [stateOptions, setStateOptions] = useState<string[]>(STATES);
   const [loadedFromProfile, setLoadedFromProfile] = useState(false);
   const [payMethod, setPayMethod] = useState<"razorpay" | "cod">("razorpay");
   const [busy, setBusy] = useState(false);
   const [orderId, setOrderId] = useState("");
   const [hadRx, setHadRx] = useState(false);
   const [track, setTrack] = useState<any>(null);
-
-  const money = (n: number) =>
-    currency === "INR" ? inr(n) : `${currency} ${Number(n || 0).toLocaleString("en-IN")}`;
-  // Presentation only: /api/checkout is authoritative and applies the same
-  // resolved delivery fee and free-shipping threshold when it saves the quote.
-  const shippingFree = freeShippingThreshold > 0 && total >= freeShippingThreshold;
-  const shippingFee = delivery === "delivery" && !shippingFree ? deliveryFee : 0;
 
   useEffect(() => {
     let live = true;
@@ -144,7 +150,7 @@ export default function CheckoutPage() {
         });
         return next;
       });
-      if (saved.state && !states.includes(saved.state)) {
+      if (saved.state && !STATES.includes(saved.state)) {
         setStateOptions((old) => (old.includes(saved.state) ? old : [...old, saved.state]));
       }
       setLoadedFromProfile(true);
@@ -152,7 +158,7 @@ export default function CheckoutPage() {
     return () => {
       live = false;
     };
-  }, [states]);
+  }, []);
 
   // Exit guard: address started but payment not done → browser confirmation.
   // (Browsers display their own wording; returnValue carries ours.)
@@ -270,7 +276,7 @@ export default function CheckoutPage() {
         name: (document.querySelector('meta[property="og:site_name"]') as HTMLMetaElement | null)?.content || "Online store",
         description: "Eyewear Purchase",
         prefill: { name: addr.name, email: addr.email, contact: addr.phone },
-        theme: { color: themeAccent },
+        theme: { color: "#C48A3F" },
         handler: async (resp: any) => {
           const confirm = await fetch("/api/order-confirm", {
             method: "POST",
@@ -470,7 +476,7 @@ export default function CheckoutPage() {
                       MapPin,
                       "Free, ready in 3–5 days",
                     ],
-                    ["delivery", "Home Delivery", Package, shippingFree ? "Free (threshold met), 5–7 days" : `${money(deliveryFee)}, 5–7 days`],
+                    ["delivery", "Home Delivery", Package, "₹99, 5–7 days"],
                   ] as const
                 ).map(([v, l, I, sub]) => (
                   <button
@@ -660,11 +666,13 @@ export default function CheckoutPage() {
                 )}
                 <div className="flex justify-between">
                   <span className="text-slate-500">Shipping</span>
-                  <span>{delivery === "pickup" || shippingFree ? "Free" : money(shippingFee)}</span>
+                  <span>{delivery === "pickup" ? "Free" : "₹99"}</span>
                 </div>
                 <div className="flex justify-between text-lg font-bold pt-2 border-t border-slate-100">
                   <span>Total</span>
-                  <span>{money(total + shippingFee)}</span>
+                  <span>
+                    {inr(delivery === "delivery" ? total + 99 : total)}
+                  </span>
                 </div>
               </div>
               <button
@@ -675,7 +683,7 @@ export default function CheckoutPage() {
                 {busy
                   ? "Processing…"
                   : payMethod === "razorpay"
-                    ? `Pay ${money(total + shippingFee)} →`
+                    ? `Pay ${inr(delivery === "delivery" ? total + 99 : total)} →`
                     : "Place Order →"}
               </button>
               <p className="text-center text-xs text-slate-400">

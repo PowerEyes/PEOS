@@ -20,5 +20,10 @@ export default async function Page() {
     only(sb.from("credit_notes").select("*, credit_note_lines(*), customers(full_name)")).order("created_at",{ascending:false}).limit(50),
     sb.from("gst_periods").select("*").order("period_year",{ascending:false}).order("period_month",{ascending:false}).limit(24),
     only(sb.from("cashbook").select("direction, method, amount")).gte("occurred_on",monthStart).lt("occurred_on",monthEnd)]);
-  return <FinanceView settings={settings} salesMonth={salesMonth??[]} salesToday={salesToday??[]} outstanding={outstanding??[]} expenses={expenses??[]} purchasesMonth={purchasesMonth??[]} branches={branches??[]} days30={days30??[]} creditNotes={creditNotes??[]} gstPeriods={gstPeriods??[]} cashbookMonth={cashbookMonth??[]} />;
+  // Order pipeline: where open orders are stuck. Derived from the order-state view (payment / production / hand-over).
+  const { data: openStates } = await only(sb.from("sale_order_states").select("payment_state, production_state, fulfilment_state, grand_total, paid_total")).neq("fulfilment_state", "fulfilled").neq("fulfilment_state", "cancelled").limit(3000);
+  const due = (r: any) => Math.max(0, Number(r.grand_total) - Number(r.paid_total || 0));
+  const pipeline = (() => { const rows = (openStates ?? []) as any[]; const sum = (f: (r: any) => boolean) => { const x = rows.filter(f); return { n: x.length, due: x.reduce((a, r) => a + due(r), 0) }; };
+    return { readyUnpaid: sum((r) => r.fulfilment_state === "ready_for_handover" && r.payment_state !== "paid"), readyPaid: sum((r) => r.fulfilment_state === "ready_for_handover" && r.payment_state === "paid"), awaitingLens: sum((r) => r.production_state === "awaiting_lens"), inProduction: sum((r) => r.production_state === "in_workshop" || r.production_state === "in_qc"), partPaid: sum((r) => r.payment_state === "partial") }; })();
+  return <FinanceView pipeline={pipeline} settings={settings} salesMonth={salesMonth??[]} salesToday={salesToday??[]} outstanding={outstanding??[]} expenses={expenses??[]} purchasesMonth={purchasesMonth??[]} branches={branches??[]} days30={days30??[]} creditNotes={creditNotes??[]} gstPeriods={gstPeriods??[]} cashbookMonth={cashbookMonth??[]} />;
 }

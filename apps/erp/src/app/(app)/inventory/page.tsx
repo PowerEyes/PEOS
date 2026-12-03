@@ -1,3 +1,4 @@
+import { PageKpis } from "@/components/PageKpis";
 import { getScopeCtx } from "@/lib/branch-scope";
 import { supabaseServer } from "@/lib/supabase/server";
 import { InventoryView } from "./view";
@@ -13,5 +14,5 @@ export default async function Page() {
   // Costs come back only for managers/admins/owners (row-level security); everyone else gets an empty list.
   const canSeeCost = mgr.data === true; const costMap = new Map((costs.data ?? []).map((c: any) => [c.product_id, c.cost_price]));
   const gst = (await getSettings()).gst;
-  return <InventoryView gst={gst} canSeeCost={canSeeCost} products={((p.data ?? []) as any[]).map((x) => ({ ...(canSeeCost ? { ...x, cost_price: costMap.get(x.id) ?? null } : x), stock: scope ? (x.stock ?? []).filter((k: any) => k.branch_id === scope) : x.stock }))} brands={b.data ?? []} branches={br.data ?? []} packages={(lp.data ?? []) as any} options={(lo.data ?? []) as any} />;
+  return <><PageKpis kind="inventory" /><InventoryView gst={gst} canSeeCost={canSeeCost} products={((p.data ?? []) as any[]).map((x) => ({ ...(canSeeCost ? { ...x, cost_price: costMap.get(x.id) ?? null } : x), stock: scope ? (x.stock ?? []).filter((k: any) => k.branch_id === scope) : x.stock }))} brands={b.data ?? []} branches={br.data ?? []} packages={(lp.data ?? []) as any} options={(lo.data ?? []) as any} /></>;
 }

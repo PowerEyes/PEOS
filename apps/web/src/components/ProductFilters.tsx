@@ -146,7 +146,7 @@ export function ProductFilters({ facets, bounds, total, shown }: { facets: Facet
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <button onClick={() => setOpen(true)} aria-expanded={open}
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition active:scale-95 ${n ? "border-navy-800 bg-navy-800 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-navy-600"}`}>
-            <SlidersHorizontal size={15} />Filters{n > 0 && <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-gold-500 px-1 text-[11px] font-bold text-white">{n}</span>}
+            <SlidersHorizontal size={15} />Filters{n > 0 && <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-gold-600 px-1 text-[11px] font-bold text-white">{n}</span>}
           </button>
           {sortSelect}
           <span className="ml-auto text-xs text-slate-500" aria-live="polite">{shown === total ? `${total} products` : `${shown} of ${total}`}</span>

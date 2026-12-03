@@ -3,12 +3,17 @@ import { notFound } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requirePlatform } from "@/lib/platform-guard";
 import { CompanySubscriptionPanel } from "./subscription-panel";
+import { LimitsEditor, OffboardingPanel } from "./ops-panels";
 
 export const dynamic = "force-dynamic";
 
 export default async function CompanyDetail({ params }: { params: { id: string } }) {
-  await requirePlatform();
   const admin = supabaseAdmin();
+  const pu = await requirePlatform();
+  const [{ data: ovr }, { data: ob }] = await Promise.all([
+    admin.from("org_entitlement_overrides").select("*").eq("org_id", params.id).maybeSingle(),
+    admin.from("org_offboarding").select("*").eq("org_id", params.id).maybeSingle(),
+  ]);
   const [{ data: org }, { data: subs }, { data: plans }, { data: invoices }, { data: events }] = await Promise.all([
     admin.from("organizations").select("id, name, created_at").eq("id", params.id).maybeSingle(),
     admin.from("org_subscriptions").select("*").eq("org_id", params.id).order("created_at", { ascending: false }),
@@ -55,6 +60,10 @@ export default async function CompanyDetail({ params }: { params: { id: string }
           </div>
         </div>
         <CompanySubscriptionPanel orgId={org.id} sub={sub} plans={plans ?? []} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <LimitsEditor orgId={org.id} override={ovr as any} planLimits={{ branches: (plan as any)?.max_branches ?? null, employees: (plan as any)?.max_employees ?? null, customers: (plan as any)?.max_customers ?? null }} canEdit={["super_admin", "billing"].includes(pu.platform_role)} />
+        <OffboardingPanel orgId={org.id} orgName={org.name} ob={ob as any} canEdit={pu.platform_role === "super_admin"} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">

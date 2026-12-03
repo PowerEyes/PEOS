@@ -124,7 +124,7 @@ export default function OnboardingForm({ initial }: { initial: Partial<FormState
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
                     i < currentStep
-                      ? "bg-gold-500 text-white"
+                      ? "bg-gold-600 text-white"
                       : i === currentStep
                       ? "bg-navy-500 text-white"
                       : "bg-navy-700 text-navy-300"
@@ -279,7 +279,7 @@ export default function OnboardingForm({ initial }: { initial: Partial<FormState
               disabled={loading}
               className={`px-8 py-3 font-semibold rounded-lg transition-colors ${
                 currentStep === STEPS.length - 1
-                  ? "bg-gold-500 hover:bg-gold-600 text-white"
+                  ? "bg-gold-600 hover:bg-gold-700 text-white"
                   : "bg-navy-900 hover:bg-navy-800 text-white"
               }`}
             >

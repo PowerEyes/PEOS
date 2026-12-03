@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -12,7 +12,9 @@ export default function SignUpPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [plan, setPlan] = useState("");
   const router = useRouter();
+  useEffect(() => { const p = new URLSearchParams(window.location.search).get("plan"); if (p && /^[a-z0-9_-]{2,32}$/.test(p)) setPlan(p); }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,6 +35,7 @@ export default function SignUpPage() {
           email,
           password,
           business_name: businessName,
+          plan_code: plan || undefined,
         }),
       });
 
@@ -62,6 +65,7 @@ export default function SignUpPage() {
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-navy-50 mb-2">PowerOS</h1>
           <p className="text-navy-200 text-sm">Create your optical store account</p>
+          {plan && <p className="mt-2 text-xs text-gold-300">Plan selected: <b>{plan}</b> — you can change it any time during your trial.</p>}
         </div>
 
         <div className="bg-white rounded-xl p-8 shadow-lg text-slate-900">

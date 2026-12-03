@@ -45,3 +45,8 @@ export async function advanceRepair(id: string, to: string, note?: string): Prom
   const { error } = await supabaseServer().rpc("advance_repair",{ p_id: id, p_to: to, p_note: note ?? null });
   if (error) return { error: dbError(error.message) }; revalidatePath("/repairs"); return { ok: "Status updated" };
 }
+
+export async function approveRepairEstimate(id: string, via: "in_person" | "phone" | "whatsapp"): Promise<R> {
+  const { error } = await supabaseServer().rpc("approve_repair_estimate", { p_id: id, p_via: via });
+  if (error) return { error: dbError(error.message) }; revalidatePath("/repairs"); return { ok: "Estimate approval recorded" };
+}

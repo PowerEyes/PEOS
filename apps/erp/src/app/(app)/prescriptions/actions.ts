@@ -22,8 +22,13 @@ export async function createPrescription(input: unknown): Promise<{ error?: stri
   const rangeErr = rxRangeError(v); if (rangeErr) return { error: rangeErr };
   if (rest.source === "external" && !rest.image_path) return { error: "An external prescription needs a photo of the hard copy." };
   const branch = cookies().get("branch")?.value;
+  let examiner = rest.examined_by;
+  if (!examiner) { // blank → the logged-in staff member who is saving it
+    const s0 = supabaseServer(); const { data: { user } } = await s0.auth.getUser();
+    if (user) { const { data: pr } = await s0.from("profiles").select("full_name").eq("id", user.id).maybeSingle(); examiner = pr?.full_name ?? ""; }
+  }
   const row = { customer_id: rest.customer_id, source: rest.source, image_path: rest.image_path, external_practice: rest.external_practice ?? null,
-    examined_by: rest.examined_by || null,
+    examined_by: examiner || null,
     valid_till: rest.valid_till, remarks: rest.remarks || null, branch_id: branch || null,
     purpose: v.od.add || v.os.add ? "Distance & Near" : "Distance", pd_far: v.pd_far, pd_near: v.pd_near,
     ...Object.fromEntries((["od", "os"] as const).flatMap((s) => Object.entries(v[s]).map(([k, val]) => [`${s}_${k}`, val === "" ? null : val]))),

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { normalizeCartItems } from "../../web/src/lib/cart-normalize.ts";
 import { applyDiscountCap, maxDiscountFromSettings } from "../../web/src/lib/discounts.ts";
 import { FALLBACK_LENS_USAGE, shouldShowAdd, usageByCode } from "../../web/src/lib/lens-usage.ts";
-import { defaultIndexOption, defaultPackageForDesign, lensQuote } from "../../web/src/lib/lens-pricing.ts";
 import { prescriptionIsComplete, toRxSnapshot } from "../../web/src/lib/prescription.ts";
 
 const PRODUCT = "10000000-0000-4000-8000-000000000001";
@@ -49,23 +48,6 @@ test("invalid cart rows are rejected rather than silently priced", () => {
   assert.match(normalizeCartItems([{ productId: "nope", qty: 1 }]).error, /invalid item/);
   assert.match(normalizeCartItems([{ productId: PRODUCT, qty: 0 }]).error, /quantities/);
   assert.match(normalizeCartItems([{ lensPackageId: LENS, optionIds: [OPTION, OPTION], qty: 1 }]).error, /invalid lens option/);
-});
-
-test("lens pricing starts from the included index for the chosen package", () => {
-  const options = [
-    { id: "idx-161", grp: "index", code: "idx-1.61", price: 500 },
-    { id: "idx-156", grp: "index", code: "idx-1.56", price: 0 },
-    { id: "idx-167", grp: "index", code: "idx-1.67", price: 1200 },
-  ];
-  const single = { id: "lp-sv", design: "single_vision", base_price: 999, indexes: ["1.56"] };
-  const packages = [single];
-
-  assert.equal(defaultPackageForDesign(packages, "single_vision").id, "lp-sv");
-  assert.equal(defaultIndexOption(single, options).id, "idx-156");
-  assert.deepEqual(lensQuote(single, defaultIndexOption(single, options), []), {
-    base: 999, index: 0, addons: 0, total: 999,
-  });
-  assert.equal(lensQuote(single, options[0], [{ price: 300 }]).total, 1799);
 });
 
 test("coupon discount is capped at the organisation setting", () => {

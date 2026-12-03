@@ -61,21 +61,21 @@ export function CommandPalette({ open, onClose, role, perms }: { open: boolean; 
       }}>
         <div className="relative">
           <Search size={16} className="absolute left-3 top-3.5 text-slate-400" />
-          <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
+          <input autoFocus role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-activedescendant={items[i] ? `cmd-${i}` : undefined} aria-label="Search PowerOS" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
             placeholder="Type a name, page or action" className="field pl-9" />
         </div>
-        <ul className="mt-3 max-h-80 space-y-0.5 overflow-y-auto">
+        <ul id="cmd-list" role="listbox" className="mt-3 max-h-80 space-y-0.5 overflow-y-auto">
           {items.map((c, n) => (
-            <li key={c.label + c.go}>
+            <li key={c.label + c.go} id={`cmd-${n}`} role="option" aria-selected={n === i}>
               <button onMouseEnter={() => setI(n)} onClick={() => run(c)}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${n === i ? "bg-navy-50" : ""}`}>
-                <c.icon size={16} className="shrink-0 text-gold-500" />
+                <c.icon size={16} className="shrink-0 text-gold-600" />
                 <span className="flex-1 font-medium">{c.label}</span>
                 {c.hint && <span className="text-xs text-slate-500">{c.hint}</span>}
               </button>
             </li>
           ))}
-          {items.length === 0 && <li className="p-4 text-center text-sm text-slate-500">Nothing matches &ldquo;{q}&rdquo;.</li>}
+          {items.length === 0 && <li role="presentation" className="p-4 text-center text-sm text-slate-500">Nothing matches &ldquo;{q}&rdquo;.</li>}
         </ul>
       </div>
     </Modal>

@@ -2,6 +2,7 @@
 // Platform server actions — every one gated by the platform authorization scope.
 // Service-role client is only obtained AFTER requirePlatform() succeeds.
 import { revalidatePath } from "next/cache";
+import { createRazorpayRefund } from "@/lib/razorpay";
 import { requirePlatform, type PlatformUser, type PlatformRole } from "@/lib/platform-guard";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
@@ -157,27 +158,17 @@ export async function setEntitlementEnforcement(mode: "log" | "enforce"): Promis
 export async function setMaintenanceMode(data: { enabled: boolean; message: string }): Promise<R> {
   const a = await platformCtx(["super_admin"]);
   if (a.error || !a.admin) return { error: a.error };
-  const message = (data.message ?? "").trim();
+  const message = data.message.trim();
   if (data.enabled && !message) return { error: "A maintenance message is required when maintenance mode is on." };
   if (message.length > 500) return { error: "Message must be 500 characters or fewer." };
-  const now = new Date().toISOString();
-  // Two authoritative keys plus the legacy combined key for readers that have
-  // not moved to the split values yet. platformCtx has already gated this write.
-  const rows = [
-    { key: "maintenance_enabled", value: Boolean(data.enabled), updated_at: now, updated_by: a.pu!.user_id },
-    { key: "maintenance_message", value: message, updated_at: now, updated_by: a.pu!.user_id },
-    { key: "maintenance_mode", value: { enabled: Boolean(data.enabled), message }, updated_at: now, updated_by: a.pu!.user_id },
-  ];
-  const { error } = await a.admin.from("platform_settings").upsert(rows, { onConflict: "key" });
+  const { error } = await a.admin.from("platform_settings").upsert(
+    { key: "maintenance_mode", value: { enabled: data.enabled, message }, updated_at: new Date().toISOString(), updated_by: a.pu!.user_id },
+    { onConflict: "key" },
+  );
   if (error) return { error: error.message };
-  await audit(a.admin, a.pu!, "maintenance.set", "platform_setting", "maintenance_enabled", {
-    enabled: Boolean(data.enabled),
-    keys: rows.map((row) => row.key),
-    message_length: message.length,
-  });
+  await audit(a.admin, a.pu!, "maintenance.set", "platform_setting", "maintenance_mode", { enabled: data.enabled });
   revalidatePath("/platform/maintenance");
-  revalidatePath("/platform");
-  return { ok: data.enabled ? "Maintenance mode enabled and saved." : "Maintenance mode disabled and saved." };
+  return { ok: data.enabled ? "Maintenance mode enabled." : "Maintenance mode disabled." };
 }
 
 export async function publishAnnouncement(data: { title: string; body: string; target: "all" | "trialing" | "past_due" | "expired" }): Promise<R> {
@@ -242,4 +233,166 @@ export async function setLeadStatus(id: string, status: string, note: string): P
   await audit(a.admin, a.pu!, "lead.status_changed", "saas_lead", id, { status, note: note.trim() || null });
   revalidatePath("/platform/leads");
   return { ok: `Lead marked ${status}.` };
+}
+
+export async function setIpAllowlist(ips: string[]): Promise<R> {
+  const a = await platformCtx(["super_admin"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const list = [...new Set(ips.map((x) => x.trim()).filter(Boolean))];
+  if (list.some((x) => !/^[0-9a-fA-F:.]{3,45}$/.test(x))) return { error: "One of the entries is not a valid IP address." };
+  const { clientIp } = await import("@/lib/platform-guard");
+  if (list.length > 0 && !list.includes(clientIp())) return { error: `Your current IP (${clientIp()}) must be in the list, or you would lock yourself out.` };
+  const { error } = await a.admin.from("platform_settings").upsert({ key: "platform_ip_allowlist", value: list, updated_at: new Date().toISOString(), updated_by: a.pu!.user_id }, { onConflict: "key" });
+  if (error) return { error: error.message };
+  await audit(a.admin, a.pu!, "platform.set_ip_allowlist", "platform_setting", "platform_ip_allowlist", { count: list.length });
+  revalidatePath("/platform/security");
+  return { ok: list.length ? `Platform access is limited to ${list.length} IP address(es).` : "IP allowlist cleared — access is not restricted by IP." };
+}
+
+export async function resetStaffTwoFactor(userId: string): Promise<R> {
+  const a = await platformCtx(["super_admin"]);
+  if (a.error || !a.admin) return { error: a.error };
+  if (userId === a.pu!.user_id) return { error: "Use another super admin to reset your own two-step verification." };
+  const { data, error } = await a.admin.auth.admin.mfa.listFactors({ userId });
+  if (error) return { error: error.message };
+  for (const f of data?.factors ?? []) await a.admin.auth.admin.mfa.deleteFactor({ id: f.id, userId });
+  await audit(a.admin, a.pu!, "platform.reset_staff_2fa", "platform_user", userId, {});
+  revalidatePath("/platform/admin");
+  return { ok: "Two-step verification reset. They must enrol again at next sign-in." };
+}
+
+
+export async function createCoupon(d: { code: string; kind: "percent" | "amount"; value: number; maxRedemptions: number | null; planCodes: string[]; validUntil: string; description: string }): Promise<R> {
+  const a = await platformCtx(["super_admin", "billing"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const code = d.code.trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{3,32}$/.test(code)) return { error: "Code must be 3–32 letters, digits, - or _." };
+  if (!Number.isInteger(d.value) || d.value <= 0) return { error: "Enter a whole-number value above zero." };
+  if (d.kind === "percent" && d.value > 99) return { error: "A percentage coupon must be 1–99." };
+  const { error } = await a.admin.from("billing_coupons").insert({ code, kind: d.kind, value: d.kind === "amount" ? d.value * 100 : d.value, max_redemptions: d.maxRedemptions, plan_codes: d.planCodes.length ? d.planCodes : null, valid_until: d.validUntil ? new Date(d.validUntil + "T23:59:59+05:30").toISOString() : null, description: d.description || null, created_by: a.pu!.user_id });
+  if (error) return { error: error.message.includes("duplicate") ? "That code already exists." : error.message };
+  await audit(a.admin, a.pu!, "coupon.create", "coupon", code, { kind: d.kind, value: d.value });
+  revalidatePath("/platform/coupons"); return { ok: "Coupon created." };
+}
+export async function setCouponActive(id: string, active: boolean): Promise<R> {
+  const a = await platformCtx(["super_admin", "billing"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const { error } = await a.admin.from("billing_coupons").update({ active }).eq("id", id);
+  if (error) return { error: error.message };
+  await audit(a.admin, a.pu!, active ? "coupon.activate" : "coupon.deactivate", "coupon", id, {});
+  revalidatePath("/platform/coupons"); return { ok: active ? "Coupon activated." : "Coupon deactivated." };
+}
+
+/** Refund (money back through Razorpay) or credit note (record only) against a paid invoice. */
+export async function issueCreditNote(invoiceId: string, kind: "refund" | "credit", amountRupees: number, reason: string): Promise<R> {
+  const a = await platformCtx(["super_admin", "billing"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const amountMinor = Math.round(amountRupees * 100);
+  if (!Number.isFinite(amountMinor) || amountMinor <= 0) return { error: "Enter an amount above zero." };
+  if (!reason.trim()) return { error: "A reason is required." };
+  const { data: inv } = await a.admin.from("subscription_invoices").select("id, org_id, amount_minor, status").eq("id", invoiceId).maybeSingle();
+  if (!inv) return { error: "Invoice not found." };
+  let paymentId: string | null = null, paymentRowId: string | null = null;
+  if (kind === "refund") {
+    const { data: pay } = await a.admin.from("subscription_payments").select("id, provider_payment_id").eq("invoice_id", invoiceId).eq("status", "succeeded").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!pay?.provider_payment_id) return { error: "No captured online payment found for this invoice. Issue a credit note instead." };
+    paymentId = pay.provider_payment_id; paymentRowId = pay.id;
+  }
+  // The DB trigger blocks anything that would exceed the invoice total, before any money moves.
+  const { data: note, error: eIns } = await a.admin.from("subscription_credit_notes").insert({ org_id: inv.org_id, invoice_id: invoiceId, kind, amount_minor: amountMinor, reason: reason.trim(), status: kind === "credit" ? "processed" : "requested", created_by: a.pu!.user_id }).select("id").single();
+  if (eIns || !note) return { error: eIns?.message.replace(/^.*?(ERROR:\s*)/, "") ?? "Could not record the credit note." };
+  if (kind === "refund") {
+    try {
+      const r = await createRazorpayRefund(paymentId!, amountMinor, { invoice_id: invoiceId, credit_note_id: note.id });
+      await a.admin.from("subscription_credit_notes").update({ status: "processed", provider_refund_id: r.id }).eq("id", note.id);
+    } catch (e: any) {
+      await a.admin.from("subscription_credit_notes").update({ status: "failed", error: String(e?.message ?? e).slice(0, 300) }).eq("id", note.id);
+      return { error: `Refund failed: ${e?.message ?? "unknown error"}. Nothing was refunded.` };
+    }
+  }
+  const { data: sums } = await a.admin.from("subscription_credit_notes").select("amount_minor").eq("invoice_id", invoiceId).eq("status", "processed");
+  const issued = (sums ?? []).reduce((t: number, r: any) => t + Number(r.amount_minor), 0);
+  if (issued >= Number(inv.amount_minor)) {
+    await a.admin.from("subscription_invoices").update({ status: "credited" }).eq("id", invoiceId);
+    if (paymentRowId && kind === "refund") await a.admin.from("subscription_payments").update({ status: "refunded" }).eq("id", paymentRowId);
+  }
+  await audit(a.admin, a.pu!, `invoice.${kind}`, "subscription_invoice", invoiceId, { amount_minor: amountMinor });
+  revalidatePath("/platform/billing");
+  return { ok: kind === "refund" ? "Refund issued through Razorpay." : "Credit note recorded." };
+}
+
+// ───────── Per-tenant limits / feature overrides ─────────
+export async function saveEntitlementOverride(orgId: string, data: { limits: Record<string, number | null>; features: Record<string, boolean>; note: string; expires_at: string | null }): Promise<R> {
+  const a = await platformCtx(["super_admin", "billing"]);
+  if (a.error || !a.admin) return { error: a.error };
+  if (!data.note?.trim()) return { error: "A note explaining the override is required." };
+  const row = { org_id: orgId, limits: data.limits, features: data.features, note: data.note.trim(), expires_at: data.expires_at, updated_by: a.pu!.user_id };
+  const { error } = await a.admin.from("org_entitlement_overrides").upsert(row, { onConflict: "org_id" });
+  if (error) return { error: error.message };
+  await audit(a.admin, a.pu!, "entitlements.override_set", "organization", orgId, { limits: data.limits, features: data.features, note: row.note, expires_at: data.expires_at });
+  revalidatePath(`/platform/companies/${orgId}`);
+  return { ok: "Override saved. It applies immediately." };
+}
+export async function clearEntitlementOverride(orgId: string): Promise<R> {
+  const a = await platformCtx(["super_admin", "billing"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const { error } = await a.admin.from("org_entitlement_overrides").delete().eq("org_id", orgId);
+  if (error) return { error: error.message };
+  await audit(a.admin, a.pu!, "entitlements.override_cleared", "organization", orgId);
+  revalidatePath(`/platform/companies/${orgId}`);
+  return { ok: "Override removed; the company is back on its plan limits." };
+}
+
+// ───────── Offboarding (super_admin only) ─────────
+export async function requestOffboarding(orgId: string, reason: string, graceDays: number): Promise<R> {
+  const a = await platformCtx(["super_admin"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const days = Math.floor(Number(graceDays));
+  if (!Number.isFinite(days) || days < 7) return { error: "Grace period must be at least 7 days." };
+  const { error } = await a.admin.rpc("request_org_offboarding", { p_org: orgId, p_reason: reason, p_by: a.pu!.user_id, p_grace_days: days });
+  if (error) return { error: error.message };
+  await audit(a.admin, a.pu!, "org.offboarding_requested", "organization", orgId, { reason, grace_days: days });
+  revalidatePath(`/platform/companies/${orgId}`);
+  return { ok: `Company suspended. It can be deleted after ${days} days, once a data export has been generated.` };
+}
+export async function cancelOffboarding(orgId: string): Promise<R> {
+  const a = await platformCtx(["super_admin"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const { error } = await a.admin.rpc("cancel_org_offboarding", { p_org: orgId, p_by: a.pu!.user_id });
+  if (error) return { error: error.message };
+  await audit(a.admin, a.pu!, "org.offboarding_cancelled", "organization", orgId);
+  revalidatePath(`/platform/companies/${orgId}`);
+  return { ok: "Offboarding cancelled. Reactivate the subscription from the panel above." };
+}
+export async function purgeCompany(orgId: string, confirmName: string): Promise<R> {
+  const a = await platformCtx(["super_admin"]);
+  if (a.error || !a.admin) return { error: a.error };
+  // Collect login accounts first (profiles disappear with the purge).
+  const { data: profs } = await a.admin.from("profiles").select("id").eq("org_id", orgId);
+  const { data: counts, error } = await a.admin.rpc("purge_org", { p_org: orgId, p_by: a.pu!.user_id, p_confirm_name: confirmName });
+  if (error) return { error: error.message };
+  let removed = 0;
+  for (const p of (profs ?? []) as any[]) { const r = await a.admin.auth.admin.deleteUser(p.id); if (!r.error) removed++; }
+  await audit(a.admin, a.pu!, "org.purged", "organization", orgId, { rows_deleted: counts, login_accounts_removed: removed });
+  revalidatePath("/platform/companies");
+  return { ok: `Company deleted (${removed} login account${removed === 1 ? "" : "s"} removed).` };
+}
+
+// ───────── Webhook replay ─────────
+export async function replayWebhook(eventId: string): Promise<R> {
+  const a = await platformCtx(["super_admin", "billing"]);
+  if (a.error || !a.admin) return { error: a.error };
+  const { supabaseBilling } = await import("@/lib/supabase/admin");
+  const { settleSaasPayment } = await import("@/lib/saas-settlement");
+  const db = supabaseBilling();
+  const { data: ev } = await db.from("payment_webhook_events").select("*").eq("provider", "razorpay_saas").eq("event_id", eventId).maybeSingle();
+  if (!ev) return { error: "Event not found." };
+  if (ev.status !== "failed") return { error: "Only failed events can be replayed." };
+  const ref = ev.ref as { order_id?: string; payment_id?: string } | null;
+  if (!ref?.order_id || !ref?.payment_id) return { error: "This event predates replay support (no payment reference saved). Settle it from the invoice instead." };
+  const r = await settleSaasPayment(db, ref.order_id, ref.payment_id);
+  await db.rpc("finish_webhook_event", { p_provider: "razorpay_saas", p_event_id: eventId, p_status: r.status, p_error: r.error ?? null });
+  await audit(a.admin, a.pu!, "webhook.replayed", "payment_webhook_event", eventId, { result: r.status, error: r.error });
+  revalidatePath("/platform/logs");
+  return r.status === "failed" ? { error: `Replay failed: ${r.error}` } : { ok: r.status === "processed" ? "Payment settled." : "Replayed — nothing to settle." };
 }

@@ -1,3 +1,4 @@
+import { PageKpis } from "@/components/PageKpis";
 import { supabaseServer } from "@/lib/supabase/server";
 import { RxView } from "./view";
 export default async function Page() {
@@ -11,5 +12,5 @@ export default async function Page() {
     ? await sb.from("profiles").select("role_key").eq("id", user.id).maybeSingle()
     : { data: null };
   const canReview = ["owner", "admin", "optometrist"].includes(profile?.role_key ?? "");
-  return <RxView rows={(rx ?? []) as any} customers={(customers ?? []) as any} canReview={canReview} />;
+  return <><PageKpis kind="prescriptions" /><RxView rows={(rx ?? []) as any} customers={(customers ?? []) as any} canReview={canReview} /></>;
 }

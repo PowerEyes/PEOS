@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { MODULE_REGISTRY, moduleSettingKey, toPublicSettings } from "@poweros/settings";
-import { getSettingsSnapshot, isSecretSettingKey } from "@/lib/settings-catalog";
+import { getSettingsSnapshot } from "@/lib/settings-catalog";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -55,8 +55,7 @@ export default async function Page() {
       <div>
         <h1 className="font-display text-3xl font-semibold">Settings catalog</h1>
         <p className="text-slate-500">
-          Effective-value inspector with per-key governance. Known keys are validated and authority-checked before every write;
-          approval-required keys are held for an owner decision.
+          Read-only effective-value inspector. Phase 1 does not change any behaviour.
         </p>
         <a href="/settings" className="mt-2 inline-block text-sm text-navy-700 underline">
           ← Back to Settings
@@ -132,7 +131,7 @@ export default async function Page() {
                       </div>
                       {resolution && !resolution.isValid && (
                         <div className="mt-1 text-xs text-rose-600">
-                          raw: {isSecretSettingKey(definition.key, definition) ? "[redacted]" : fmt(resolution.rawValue)}
+                          raw: {fmt(resolution.rawValue)}
                         </div>
                       )}
                     </td>
@@ -167,10 +166,7 @@ export default async function Page() {
         <div className="border-b border-slate-100 px-4 py-3">
           <h2 className="font-semibold">Module registry</h2>
           <p className="text-sm text-slate-500">
-            <code>module.&lt;key&gt;</code> values are enforced on mapped business routes by middleware and
-            server actions. Settings, platform, auth and onboarding routes stay reachable so an owner can
-            re-enable a module that was switched off. Unknown keys fail open: they never block a route,
-            while known keys are validated and authority-checked before a write.
+            Registered in the shared contract. Enforcement gates are Phase 3+; values below are display-only.
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -208,11 +204,6 @@ export default async function Page() {
             </tbody>
           </table>
         </div>
-        <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
-          Phase numbers describe the rollout order, not a display-only flag. Enforced modules appear as
-          route guards in <code>lib/module-routes.ts</code>; values here are the effective, fail-closed
-          resolution used by those guards.
-        </p>
       </section>
 
       {snapshot.diagnostics.length > 0 && (

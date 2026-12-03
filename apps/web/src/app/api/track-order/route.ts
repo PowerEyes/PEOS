@@ -57,7 +57,9 @@ export async function GET(req: Request) {
     .eq("sale_id", order.id)
     .order("at", { ascending: true });
 
+  const { data: prog } = await sb.from("sale_order_states").select("payment_state,production_state,fulfilment_state").eq("sale_id", order.id).maybeSingle();
   return NextResponse.json({
+    progress: prog ?? null,
     code: order.code,
     status: order.status,
     payment_status: order.payment_status,

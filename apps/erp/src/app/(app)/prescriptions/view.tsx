@@ -1,4 +1,5 @@
 "use client";
+import { useCurrentUserName } from "@/components/ScopeContext";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -29,6 +30,15 @@ import {
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { WhatsAppSend } from "@/components/WhatsAppSend";
 import { createPrescription, setPrescriptionReview } from "./actions";
+import { OCR_CONSENT_TEXT } from "@poweros/business-rules";
+const ocrConsent = (): boolean => {
+  try {
+    if (sessionStorage.getItem("ocr-consent") === "1") return true;
+    if (!window.confirm("Ask the customer: " + OCR_CONSENT_TEXT)) return false;
+    sessionStorage.setItem("ocr-consent", "1"); return true;
+  } catch { return window.confirm(OCR_CONSENT_TEXT); }
+};
+
 
 type Cust = { id: string; full_name: string; phone: string; vision_id: string };
 const TONE = { active: "green", expiring: "gold", expired: "red" } as const;
@@ -195,8 +205,9 @@ function RxDrawer({
   const [ocrWarnings, setOcrWarnings] = useState<string[]>([]);
   const [ocrQuality, setOcrQuality] = useState<any>(null);
   const [practice, setPractice] = useState("");
+  const currentUser = useCurrentUserName();
   const [meta, setMeta] = useState({
-    examined_by: "",
+    examined_by: currentUser,
     remarks: "",
     valid_till: new Date(Date.now() + 365 * 86400000)
       .toISOString()
@@ -247,9 +258,11 @@ function RxDrawer({
     setBlob(b);
     setOriginalFile(f);
     setPreview(URL.createObjectURL(b));
+    if (!ocrConsent()) { setStep("values"); toast("Automatic reading skipped — enter values manually.", "ok"); return; }
     setScanning(true);
     const fd = new FormData();
     fd.append("file", b, "rx.jpg");
+    fd.append("consent", "1"); // the customer agreed (confirmed above)
     try {
       const r = await fetch("/api/ocr", { method: "POST", body: fd });
       const j = await r.json();

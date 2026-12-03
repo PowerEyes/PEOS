@@ -65,7 +65,7 @@ do $$ declare r jsonb; v_sale uuid; v_br uuid; o uuid := (select org from _ids);
   perform set_config('request.jwt.claims', json_build_object('sub',(select u_owner from _ids),'role','authenticated')::text, true);
   perform set_config('request.jwt.claim.sub',(select u_owner from _ids)::text,true);
   execute 'set local role authenticated';
-  r := public.place_sale(jsonb_build_object('kind','order','customer_id',(select cust from _ids),'branch_id',v_br,
+  r := public.place_sale(jsonb_build_object('kind','order','channel','storefront','customer_id',(select cust from _ids),'branch_id',v_br,
      'lines', jsonb_build_array(jsonb_build_object('line_type','product','product_id',(select prod from _ids),'qty',1,'discount_pct',0,'unit_price',1,'tax_pct',0))));
   v_sale := (r->>'id')::uuid;
   execute 'reset role';

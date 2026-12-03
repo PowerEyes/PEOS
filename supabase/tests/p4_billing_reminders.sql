@@ -1,0 +1,22 @@
+\set ON_ERROR_STOP on
+create temp table _r(n text, ok boolean); grant all on _r to public;
+create or replace function pg_temp.ok(n text, b boolean) returns void language plpgsql as $$ begin insert into _r values (n,b); if not b then raise exception 'FAIL: %', n; end if; end $$;
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000a1','owner@t.test');
+insert into organizations (id, name) values ('00000000-0000-0000-0000-0000000000b1','Trial Co'),('00000000-0000-0000-0000-0000000000b2','Due Co'),('00000000-0000-0000-0000-0000000000b3','Far Co');
+insert into organization_members(org_id, user_id, role) values ('00000000-0000-0000-0000-0000000000b1','00000000-0000-0000-0000-0000000000a1','owner');
+insert into billing_plans(code, name) values ('rem_plan','Rem') on conflict do nothing;
+insert into org_subscriptions (org_id, plan_id, status, trial_ends_at) select '00000000-0000-0000-0000-0000000000b1', id, 'trialing', now() + interval '20 hours' from billing_plans where code='rem_plan';
+insert into org_subscriptions (org_id, plan_id, status, current_period_end, grace_ends_at) select '00000000-0000-0000-0000-0000000000b2', id, 'past_due', now() - interval '2 days', now() + interval '1 day' from billing_plans where code='rem_plan';
+insert into org_subscriptions (org_id, plan_id, status, trial_ends_at) select '00000000-0000-0000-0000-0000000000b3', id, 'trialing', now() + interval '10 days' from billing_plans where code='rem_plan';
+set role service_role;
+select pg_temp.ok('trial ending soon → 3d and 1d', (select count(*)=2 and bool_and(emails = array['owner@t.test']) from due_billing_reminders() where org_name='Trial Co'));
+select pg_temp.ok('past due → past_due and grace_ending', (select count(*)=2 from due_billing_reminders() where org_name='Due Co'));
+select pg_temp.ok('far-off trial silent', (select count(*)=0 from due_billing_reminders() where org_name='Far Co'));
+select mark_billing_reminder(org_id, kind, ref) from due_billing_reminders() where org_name='Trial Co';
+select pg_temp.ok('marked reminders not repeated', (select count(*)=0 from due_billing_reminders() where org_name='Trial Co'));
+select mark_billing_reminder(org_id, kind, ref) from due_billing_reminders() where org_name='Trial Co';
+reset role;
+set role authenticated;
+do $$ begin begin perform due_billing_reminders(); raise exception 'FAIL: tenant could call'; exception when insufficient_privilege then null; end; end $$;
+reset role;
+select 'p4 ok: ' || count(*) from _r;

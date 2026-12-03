@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X, Camera, FileText, Pencil, Sparkles, UploadCloud, Check, ScanLine, AlertCircle, ShieldCheck, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -13,8 +13,16 @@ import {
   type LensUsage,
 } from "@/lib/lens-usage";
 import { needsPrescription, prescriptionIsComplete, toRxSnapshot } from "@/lib/prescription";
-import { defaultIndexOption, defaultPackageForDesign, lensQuote } from "@/lib/lens-pricing";
 import { compressRxPhoto, formatBytes, type RxPhotoMeta } from "@/lib/rx-photo";
+import { OCR_CONSENT_TEXT } from "@poweros/business-rules";
+const ocrConsent = (): boolean => {
+  try {
+    if (sessionStorage.getItem("ocr-consent") === "1") return true;
+    if (!window.confirm(OCR_CONSENT_TEXT)) return false;
+    sessionStorage.setItem("ocr-consent", "1"); return true;
+  } catch { return window.confirm(OCR_CONSENT_TEXT); }
+};
+
 
 const STEPS = ["Usage", "Prescription", "Lens", "Add-Ons"] as const;
 type Step = (typeof STEPS)[number];
@@ -70,7 +78,7 @@ function ProgressBar({ step }: { step: number }) {
       <div className="hidden sm:flex items-center justify-between">
         {STEPS.map((s, i) => (
           <div key={s} className="flex items-center flex-1 last:flex-initial">
-            <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${i < step ? "bg-navy-800 text-white" : i === step ? "bg-gold-500 text-white" : "bg-slate-100 text-slate-400"}`}>
+            <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition ${i < step ? "bg-navy-800 text-white" : i === step ? "bg-gold-600 text-white" : "bg-slate-100 text-slate-400"}`}>
               {i < step ? <Check size={14} /> : i + 1}
             </div>
             <span className={`ml-2 text-xs sm:text-sm font-medium whitespace-nowrap ${i === step ? "text-navy-900 font-bold" : "text-slate-400"}`}>{s}</span>
@@ -169,7 +177,6 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
   const [lensTab, setLensTab] = useState("Recommended");
   const [savedRx, setSavedRx] = useState<any>(null);
   const [savedRxNote, setSavedRxNote] = useState("");
-  const usageRef = useRef("");
 
   const selectedUsage = usageByCode(usageOptions, usage);
   const needsRx = needsPrescription(selectedUsage);
@@ -206,11 +213,6 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
     setSavedRxNote("");
   }, [open, rxPreview, rxPhotoPreview]);
 
-  // The catalogue loads while the wizard is opening, before a usage is chosen.
-  // Keep the latest usage available to that async load so the first package is
-  // already the right design instead of whatever sorts first in the catalogue.
-  useEffect(() => { usageRef.current = usage; }, [usage]);
-
   // The catalogue tables are read straight from the browser, so the tenant has
   // to be pinned in the query itself: `public_catalog` carries the storefront
   // org_id, and /api/tenant resolves it when a caller passes a partial product.
@@ -241,11 +243,8 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
       const optList = (optRes.data ?? []) as any[];
       setPackages(pkgList);
       setOptions(optList);
-      const currentUsage = usageByCode(mapped.length ? mapped : FALLBACK_LENS_USAGE, usageRef.current);
-      const nextPkg = pkgList.find((p: any) => p.id === selPkg)
-        ?? defaultPackageForDesign(pkgList, currentUsage?.default_design);
-      setSelPkg(nextPkg?.id ?? "");
-      setSelIdx((current) => (current || defaultIndexOption(nextPkg, optList)?.id) ?? "");
+      setSelPkg((current) => current || pkgList[0]?.id || "");
+      setSelIdx((current) => current || (optList.find((o: any) => o.grp === "index")?.id ?? ""));
       setCatalogueReady(true);
     })().catch(() => {
       if (!alive) return;
@@ -302,24 +301,6 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
     setRxMethod("saved");
     setRxValues(rxFormFromSaved(savedRx));
   }, [savedRx, needsRx, rxMethod]);
-
-  // Changing usage must re-price the wizard: keep a package that matches the
-  // chosen design and start from its included index, not a paid upgrade.
-  useEffect(() => {
-    if (!open || !catalogueReady || !usage) return;
-    const design = selectedUsage?.default_design;
-    const current = packages.find((p: any) => p.id === selPkg);
-    if (design && (!current || current.design !== design)) {
-      const next = defaultPackageForDesign(packages, design);
-      setSelPkg(next?.id ?? "");
-      setSelIdx(defaultIndexOption(next, options)?.id ?? "");
-      setSelAddons([]);
-      return;
-    }
-    if (current && !options.some((o: any) => o.id === selIdx && o.grp === "index")) {
-      setSelIdx(defaultIndexOption(current, options)?.id ?? "");
-    }
-  }, [open, catalogueReady, usage, selectedUsage?.default_design, packages, options, selPkg, selIdx]);
 
   const preferredPackages = useMemo(() => {
     const design = selectedUsage?.default_design;
@@ -381,8 +362,10 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
     const stored = onHardCopy(file);
     setScanning(true);
     try {
+      if (!ocrConsent()) { setScanning(false); setOcrError("No problem — please enter your prescription manually."); return; }
       const fd = new FormData();
       fd.append("file", file);
+      fd.append("consent", "1");
       const res = await fetch("/api/ocr", { method: "POST", body: fd });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Could not read that prescription.");
@@ -402,7 +385,7 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
   const addonOpts = options.filter((o) => o.grp === "addon");
   const selIdxObj = options.find((o) => o.id === selIdx);
   const selAddonObjs = selAddons.map((id) => options.find((o) => o.id === id)).filter(Boolean) as any[];
-  const lensTotal = lensQuote(pkg, selIdxObj, selAddonObjs).total;
+  const lensTotal = pkg ? Number(pkg.base_price) + Number(selIdxObj?.price ?? 0) + selAddonObjs.reduce((sum: number, o: any) => sum + Number(o.price), 0) : 0;
   const framePrice = Number(product?.selling_price ?? 0);
   const total = framePrice + lensTotal;
 
@@ -523,7 +506,7 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
                   className={`flex w-full items-start gap-3 rounded-2xl border-2 p-3 text-left transition ${rxMethod === "saved" ? "border-gold-500 bg-amber-50" : "border-slate-100 hover:border-slate-300"}`}>
                   <FileText size={18} className={rxMethod === "saved" ? "text-gold-500" : "text-slate-500"} />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-sm">Use existing prescription</span>
+                    <span className="block font-semibold text-sm">Use my saved prescription</span>
                     <span className="block text-xs text-slate-500">
                       {savedRx.rx_code ? `${savedRx.rx_code} · ` : ""}
                       {savedRx.rx_date ? new Date(savedRx.rx_date).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "Saved on your account"}
@@ -707,7 +690,7 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
             return (
               <button key={o.id} onClick={() => setSelAddons(on ? selAddons.filter((x) => x !== o.id) : [...selAddons, o.id])} aria-pressed={on}
                 className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left transition ${on ? "border-gold-500 bg-amber-50" : "border-slate-100 hover:border-slate-200"}`}>
-                <div className={`grid h-5 w-5 shrink-0 place-items-center rounded border-2 transition ${on ? "border-gold-500 bg-gold-500" : ""}`}>{on && <Check size={12} className="text-white" />}</div>
+                <div className={`grid h-5 w-5 shrink-0 place-items-center rounded border-2 transition ${on ? "border-gold-500 bg-gold-600" : ""}`}>{on && <Check size={12} className="text-white" />}</div>
                 <div className="h-8 w-8 shrink-0 rounded-full bg-gradient-to-br from-slate-100 to-blue-100" />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{o.name} {o.badge && <span className="ml-1 rounded bg-amber-200 px-1.5 text-[10px] font-bold text-amber-900">{o.badge}</span>}</p>
@@ -767,7 +750,7 @@ export function LensConfigurator({ open, onClose, product }: { open: boolean; on
                     </button>
                   ) : (
                     <button onClick={addToCart} disabled={!canContinue || !catalogueReady}
-                      className="flex-1 rounded-full bg-gold-500 py-3 text-sm font-semibold text-white transition hover:bg-gold-600 disabled:opacity-50">
+                      className="flex-1 rounded-full bg-gold-600 py-3 text-sm font-semibold text-white transition hover:bg-gold-700 disabled:opacity-50">
                       Add to Cart → {inr(total)}
                     </button>
                   )}

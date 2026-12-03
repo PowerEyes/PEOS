@@ -13,13 +13,8 @@ export default async function PlatformDashboard() {
     admin.from("organizations").select("id, name, created_at").order("created_at", { ascending: false }).limit(5),
   ]);
   const byStatus = (subs ?? []).reduce<Record<string, number>>((a, s) => { a[s.status] = (a[s.status] ?? 0) + 1; return a; }, {});
-  const planById = new Map((plans ?? []).map((p: any) => [p.id ?? p.code, p]));
-  const active = (subs ?? []).filter((s: any) => ["active", "trialing", "grace", "past_due"].includes(s.status));
-  const mrr = active.reduce((sum: number, s: any) => {
-    const p = planById.get(s.plan_id) as any;
-    if (!p || p.price_minor == null) return sum;
-    return sum + (p.interval === "year" ? Number(p.price_minor) / 12 : Number(p.price_minor));
-  }, 0);
+    const { data: pm } = await admin.rpc("platform_metrics", { p_days: 30 });
+  const mrr = Number((pm as any)?.mrr_minor ?? 0) / 100; // paying companies only (trials excluded)
   const kpis = [
     { label: "Total companies", value: companies ?? 0 },
     { label: "Active subscriptions", value: byStatus["active"] ?? 0 },

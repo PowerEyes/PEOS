@@ -17,6 +17,7 @@ export const PORTAL_NAV: PortalNavItem[] = [
   { href: "/my", label: "Dashboard", icon: Eye },
   { href: "/my/profile", label: "My Profile", icon: User },
   { href: "/my/vision-id", label: "Vision ID", icon: Eye },
+  { href: "/my/security", label: "Account & Security", icon: Shield },
   { href: "/my/family", label: "Family Members", icon: Heart },
   { href: "/my/prescriptions", label: "Prescriptions", icon: FileText },
   { href: "/my/appointments", label: "Eye Test Appointments", icon: CalendarDays },

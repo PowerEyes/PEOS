@@ -100,7 +100,7 @@ function Customer360({ c, onClose }: { c: Customer | null; onClose: () => void }
             <p className="text-xs sm:text-sm text-slate-500">{c.customer_code} | {c.vision_id} | {c.gender} {ageFrom(c.dob) ? `| ${ageFrom(c.dob)} yrs` : ""}</p>
             <div className="mt-2 flex flex-wrap gap-2"><Pill tone="green">{c.status}</Pill>{c.tags?.map((t) => <Pill key={t} tone="blue">{t}</Pill>)}</div></div>
           <div className="flex flex-wrap items-center gap-2">
-            <WhatsAppSend phone={wa ?? ""} keys={["welcome", "welcome_back", "referral", "internal_followup"]}
+            <WhatsAppSend customerId={c.id} phone={wa ?? ""} keys={["welcome", "welcome_back", "referral", "internal_followup"]}
               vars={{ Name: c.full_name, "Existing Customer Name": referrer || "[Existing Customer Name]" }}
               defaultKey="welcome" label="WhatsApp" className="btn btn-ghost text-emerald-700" />
             <button onClick={() => setEditing(true)} className="btn btn-ghost">Edit</button>

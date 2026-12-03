@@ -14,7 +14,7 @@ export default function LoginPage() {
   const [waOptIn, setWaOptIn] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [resetDone, setResetDone] = useState(false);
-  useEffect(() => { setResetDone(new URLSearchParams(window.location.search).get("reset") === "1"); }, []);
+  useEffect(() => { const q = new URLSearchParams(window.location.search); setResetDone(q.get("reset") === "1"); if (q.get("mode") === "up") setMode("up"); }, []);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     const sb = supabaseBrowser();

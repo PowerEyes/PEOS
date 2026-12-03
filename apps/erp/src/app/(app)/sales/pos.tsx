@@ -1,7 +1,9 @@
 "use client";
+import { enqueueSale, canQueueOffline, isNetworkError } from "@/lib/offline-queue";
 import { useScope } from "@/components/ScopeContext";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { createPortal } from "react-dom";
 import { Drawer, useToast } from "@poweros/ui";
 import {
   Camera,
@@ -108,7 +110,7 @@ function LensPicker({ open, onClose, packages, options, rx, onPick }: any) {
       className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${on ? "border-gold-500 bg-amber-50" : "border-slate-100 hover:bg-slate-50"}`}
     >
       <span
-        className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded"} ${on ? "border-gold-500 bg-gold-500 text-white" : "border-slate-300"}`}
+        className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded"} ${on ? "border-gold-500 bg-gold-600 text-white" : "border-slate-300"}`}
       >
         {on && <span className="text-[10px]">&#10003;</span>}
       </span>
@@ -441,8 +443,7 @@ export function Pos({
     if (paying > total) return toast("Payment is more than the total", "err");
     setBusy(true);
     let r: any;
-    try {
-      r = await placeSale({
+    const salePayload = {
         kind: mode,
         customer_id: custId,
         branch_id: branchId,
@@ -460,10 +461,23 @@ export function Pos({
           mode === "order" && paying > 0
             ? { amount: paying, method, reference: ref }
             : undefined,
-      });
-    } catch (e: any) {
+    };
+    const queueIt = async () => {
+      await enqueueSale(salePayload, `${mode === "quotation" ? "Quotation" : "Order"} · ${lines.length} item(s) · ₹${Math.round(total)}`);
       setBusy(false);
-      return toast(e?.message ?? "Sale failed", "err");
+      toast("You're offline. Saved on this device and will sync automatically when the connection returns.");
+      onDone("");
+    };
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      if (!canQueueOffline(salePayload)) { setBusy(false); return toast("Offline: only cash orders and quotations can be taken without a connection.", "err"); }
+      return queueIt();
+    }
+    try {
+      r = await placeSale(salePayload);
+    } catch (e: any) {
+      if (isNetworkError(e) && canQueueOffline(salePayload)) return queueIt();
+      setBusy(false);
+      return toast(isNetworkError(e) ? "No connection. Only cash orders and quotations can be saved offline." : (e?.message ?? "Sale failed"), "err");
     }
     setBusy(false);
     if (!r || r.error) return toast((r && r.error) || "Sale failed", "err");
@@ -796,9 +810,12 @@ export function Pos({
     </div>
   );
 
-  return (
+  // Render at <body> level: inside the app shell an ancestor's stacking/overflow
+  // context let the sidebar and top bar show above the sale screen.
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <motion.div
-      className="fixed inset-0 z-50 flex flex-col bg-canvas"
+      className="fixed inset-0 z-[80] flex flex-col bg-canvas"
       initial={{ y: "100%" }}
       animate={{ y: 0 }}
       exit={{ y: "100%" }}
@@ -1125,6 +1142,7 @@ export function Pos({
         onClose={() => setCam(false)}
         onResult={byCode}
       />
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 }

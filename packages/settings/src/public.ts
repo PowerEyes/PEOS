@@ -1,4 +1,4 @@
-import type { SettingsSnapshot } from "./types.ts";
+import type { SettingsSnapshot } from "./types";
 
 export interface PublicSettingEntry {
   key: string;

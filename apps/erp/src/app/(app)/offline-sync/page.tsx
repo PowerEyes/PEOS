@@ -1,4 +1,5 @@
 import { supabaseServer } from "@/lib/supabase/server";
+import { QueuePanel } from "./queue-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export default async function OfflineSyncPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-navy-900">Offline Sync</h1>
       <p className="text-sm text-slate-500">Offline transaction synchronisation</p>
+      <QueuePanel />
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="card p-5"><p className="text-sm text-slate-500">Pending</p><p className="text-3xl font-bold text-amber-600">{pending?.length ?? 0}</p></div>
         <div className="card p-5"><p className="text-sm text-slate-500">Failed</p><p className="text-3xl font-bold text-red-600">{failedCount ?? 0}</p></div>

@@ -12,19 +12,19 @@ const GROUPS: [string, string, string][] = [["page", "Enterprise pages", "About,
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
 
-export function PagesStudio({ rows, siteUrl }: { rows: any[]; siteUrl: string }) {
+export function PagesStudio({ rows, siteUrl, drafts = {} }: { rows: any[]; siteUrl: string; drafts?: Record<string, any> }) {
   const router = useRouter(); const toast = useToast();
   const [creating, setCreating] = useState(false); const [nw, setNw] = useState({ title: "", slug: "", subtitle: "", nav: false });
   const [edit, setEdit] = useState<any | null>(null); const [busy, setBusy] = useState(false);
-  const open = (r: any) => { const b = r.body ?? {}; const { sections: _s, stats: _t, table: _b, ...rest } = b; setEdit({ ...r, newSlug: r.slug, extra: Object.keys(rest).length && r.kind !== "config" ? JSON.stringify(rest, null, 2) : "", sections: b.sections ?? [], stats: b.stats ?? [], thead: (b.table?.headers ?? []).join(" | "), trows: (b.table?.rows ?? []).map((x: string[]) => x.join(" | ")).join("\n"),
+  const open = (r0: any) => { const dr = drafts[r0.id]; const r = dr ? { ...r0, title: dr.title ?? r0.title, subtitle: dr.subtitle ?? null, hero_image: dr.hero_image ?? null, body: dr.body ?? r0.body, is_active: dr.is_active ?? r0.is_active, show_in_nav: dr.show_in_nav ?? r0.show_in_nav, hasDraft: true } : r0; const b = r.body ?? {}; const { sections: _s, stats: _t, table: _b, ...rest } = b; setEdit({ ...r, newSlug: r.slug, extra: Object.keys(rest).length && r.kind !== "config" ? JSON.stringify(rest, null, 2) : "", sections: b.sections ?? [], stats: b.stats ?? [], thead: (b.table?.headers ?? []).join(" | "), trows: (b.table?.rows ?? []).map((x: string[]) => x.join(" | ")).join("\n"),
     price: b.price ?? "", duration: b.duration ?? "", intro: b.intro ?? "", types: (b.types ?? []).join("\n"), times: (b.times ?? []).join("\n"), cta: b.cta ?? "", note: b.note ?? "", closed: b.closed_weekdays ?? [] }); };
   const set = (k: string, v: any) => setEdit((e: any) => ({ ...e, [k]: v }));
   const move = (arr: string, i: number, d: number) => setEdit((e: any) => { const a = [...e[arr]]; const j = i + d; if (j < 0 || j >= a.length) return e; [a[i], a[j]] = [a[j], a[i]]; return { ...e, [arr]: a }; });
   const upd = (arr: string, i: number, k: string, v: string) => setEdit((e: any) => ({ ...e, [arr]: e[arr].map((x: any, n: number) => (n === i ? { ...x, [k]: v } : x)) }));
-  async function save() {
+  async function save(asDraft = false) {
     if (!edit.title.trim()) return toast("Title is required", "err");
     // Rename first so a failed validation never leaves half-saved content.
-    if (!edit.is_system && edit.newSlug && edit.newSlug !== edit.slug) {
+    if (!asDraft && !edit.is_system && edit.newSlug && edit.newSlug !== edit.slug) {
       setBusy(true); const r = await renamePage(edit.id, edit.newSlug); setBusy(false);
       if (r.error) return toast(r.error, "err");
     }
@@ -38,9 +38,35 @@ export function PagesStudio({ rows, siteUrl }: { rows: any[]; siteUrl: string })
       if (edit.kind === "guide") body.table = headers.length ? { headers, rows: lines(edit.trows).map((r) => r.split("|").map((c) => c.trim())) } : undefined;
     }
     setBusy(true);
-    const { error } = await supabaseBrowser().from("site_pages").update({ title: edit.title.trim(), subtitle: edit.subtitle?.trim() || null, hero_image: edit.hero_image || null, is_active: edit.is_active, show_in_nav: !!edit.show_in_nav, body }).eq("id", edit.id);
+    const fields = { title: edit.title.trim(), subtitle: edit.subtitle?.trim() || null, hero_image: edit.hero_image || null, is_active: edit.is_active, show_in_nav: !!edit.show_in_nav, body };
+    if (asDraft) {
+      const { error } = await supabaseBrowser().rpc("save_page_draft", { p_page: edit.id, p_draft: fields });
+      setBusy(false); if (error) return toast(error.message, "err");
+      toast("Draft saved. The live website is unchanged until you publish."); setEdit(null); router.refresh(); return;
+    }
+    const { error } = await supabaseBrowser().from("site_pages").update(fields).eq("id", edit.id);
+    if (!error && edit.hasDraft) await supabaseBrowser().rpc("discard_page_draft", { p_page: edit.id });   // publishing directly supersedes the draft
     setBusy(false); if (error) return toast(error.message, "err");
-    toast("Saved. Live on the website within a minute."); setEdit(null); router.refresh();
+    toast("Published. Live on the website within a minute."); setEdit(null); router.refresh();
+  }
+  const [hist, setHist] = useState<null | { page: any; items: any[]; names: Record<string, string> }>(null);
+  const [prev, setPrev] = useState(false);
+  async function openHistory(r: any) {
+    const sb = supabaseBrowser();
+    const { data } = await sb.from("site_page_revisions").select("id, action, title, is_active, actor, created_at").eq("page_id", r.id).order("created_at", { ascending: false }).limit(50);
+    const ids = Array.from(new Set((data ?? []).map((x: any) => x.actor).filter(Boolean)));
+    const { data: ps } = ids.length ? await sb.from("profiles").select("id, full_name").in("id", ids as string[]) : { data: [] as any[] };
+    setHist({ page: r, items: data ?? [], names: Object.fromEntries((ps ?? []).map((p: any) => [p.id, p.full_name])) });
+  }
+  async function rollback(id: string) {
+    if (!window.confirm("Restore the website page to this version? The current version stays in the history.")) return;
+    setBusy(true); const { error } = await supabaseBrowser().rpc("rollback_page", { p_revision: id }); setBusy(false);
+    if (error) return toast(error.message, "err"); toast("Page rolled back."); setHist(null); router.refresh();
+  }
+  async function discardDraft() {
+    if (!window.confirm("Discard the draft? The live page is not affected.")) return;
+    setBusy(true); const { error } = await supabaseBrowser().rpc("discard_page_draft", { p_page: edit.id }); setBusy(false);
+    if (error) return toast(error.message, "err"); toast("Draft discarded."); setEdit(null); router.refresh();
   }
   async function create() { setBusy(true); const r = await createPage({ title: nw.title, slug: nw.slug, subtitle: nw.subtitle, show_in_nav: nw.nav }); setBusy(false);
     if (r.error) return toast(r.error, "err"); toast(r.ok ?? "Created."); setCreating(false); setNw({ title: "", slug: "", subtitle: "", nav: false }); router.refresh(); }
@@ -57,7 +83,7 @@ export function PagesStudio({ rows, siteUrl }: { rows: any[]; siteUrl: string })
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{rows.filter((r) => r.kind === kind).map((r) => (
         <div key={r.id} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"><div className="min-w-0 flex-1"><p className="truncate font-semibold text-slate-900">{r.title}</p><p className="truncate text-xs text-slate-500">/{r.slug}</p></div>
           {siteUrl && r.kind === "page" && <a href={`${siteUrl.replace(/\/+$/, "")}/${r.slug}`} target="_blank" rel="noreferrer" title="Open on website" aria-label={`Open ${r.title} on website`} className="rounded-lg bg-slate-100 p-2 hover:bg-slate-200"><ExternalLink size={14} /></a>}
-          <button onClick={() => toggle(r)} title="Show / hide"><Pill tone={r.is_active ? "green" : "red"}>{r.is_active ? "Live" : "Hidden"}</Pill></button>
+          {drafts[r.id] && <Pill tone="gold">Draft pending</Pill>}<button onClick={() => openHistory(r)} title="History & rollback" aria-label={`History of ${r.title}`} className="rounded-lg bg-slate-100 p-2 hover:bg-slate-200"><RotateCcw size={14} /></button><button onClick={() => toggle(r)} title="Show / hide"><Pill tone={r.is_active ? "green" : "red"}>{r.is_active ? "Live" : "Hidden"}</Pill></button>
           <button onClick={() => open(r)} className="rounded-lg bg-slate-100 p-2 hover:bg-slate-200" aria-label={`Edit ${r.title}`}><Pencil size={14} /></button>
           {!r.is_system && r.kind === "page" && <button onClick={() => remove(r)} className="rounded-lg bg-rose-50 p-2 text-rose-600 hover:bg-rose-100" aria-label={`Delete ${r.title}`}><Trash2 size={14} /></button>}</div>))}</div></section>))}
     {rows.length === 0 && <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">No pages yet. Click “Restore built-ins” (or apply migration 20261219000000_site_pages_defaults.sql).</p>}
@@ -98,8 +124,23 @@ export function PagesStudio({ rows, siteUrl }: { rows: any[]; siteUrl: string })
             <button onClick={() => set("sections", [...edit.sections, { heading: "", body: "" }])} className="text-xs font-semibold text-navy-700"><Plus size={12} className="inline" /> Add section</button></div>
           {edit.kind === "guide" && <div><p className="mb-1 text-sm font-medium">Size / info table (optional)</p><input className="field mb-2" value={edit.thead} onChange={(e) => set("thead", e.target.value)} placeholder="Headers separated by | e.g. Fit | Lens width | Bridge" /><textarea className="field" rows={5} value={edit.trows} onChange={(e) => set("trows", e.target.value)} placeholder={"One row per line, cells separated by |\nNarrow | 44–48 | 16–18"} /></div>}</>)}
         {edit.extra !== "" && edit.kind !== "config" && <label className="block text-sm font-medium">Structured content (FAQ groups, ages, hours…) — JSON<textarea className="field mt-1 font-mono text-xs" rows={8} value={edit.extra} onChange={(e) => set("extra", e.target.value)} /></label>}
-        <div className="flex justify-end gap-2 pt-2"><button onClick={() => setEdit(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm">Cancel</button><button onClick={save} disabled={busy} className="rounded-xl bg-navy-800 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save"}</button></div>
+        <div className="flex justify-end gap-2 pt-2"><button onClick={() => setEdit(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm">Cancel</button><button onClick={() => setPrev(true)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm">Preview</button>
+          {edit.hasDraft && <button onClick={discardDraft} disabled={busy} className="rounded-xl border border-rose-200 px-4 py-2 text-sm text-rose-600">Discard draft</button>}
+          <button onClick={() => save(true)} disabled={busy} className="rounded-xl border border-navy-800 px-4 py-2 text-sm font-semibold text-navy-800 disabled:opacity-50">Save draft</button>
+          <button onClick={() => save(false)} disabled={busy} className="rounded-xl bg-navy-800 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Publish"}</button></div>
       </div>)}
+    </Modal>
+    <Modal open={!!hist} onClose={() => setHist(null)} title={hist ? `History: ${hist.page.title}` : ""}>
+      {hist && (hist.items.length ? <ul className="max-h-96 divide-y overflow-y-auto text-sm">{hist.items.map((h: any, i: number) => (
+        <li key={h.id} className="flex items-center gap-3 py-2"><div className="min-w-0 flex-1"><p className="truncate font-medium">{h.title} <span className="text-xs font-normal capitalize text-slate-500">· {h.action}{h.is_active ? "" : " · hidden"}</span></p>
+          <p className="text-xs text-slate-500">{new Date(h.created_at).toLocaleString("en-IN")} · {h.actor ? hist.names[h.actor] ?? "an admin" : "system"}{i === 0 ? " · current" : ""}</p></div>
+          {i > 0 && <button disabled={busy} onClick={() => rollback(h.id)} className="rounded-lg border border-slate-200 px-3 py-1 text-xs hover:bg-slate-50">Restore</button>}</li>))}</ul>
+        : <p className="text-sm text-slate-500">No changes recorded yet. Edits from now on are kept here for rollback (last 50 per page).</p>)}
+    </Modal>
+    <Modal open={prev && !!edit} onClose={() => setPrev(false)} title="Preview (unsaved)">
+      {edit && <div className="space-y-3"><div className="rounded-xl bg-slate-50 p-4"><h2 className="text-xl font-bold">{edit.title}</h2>{edit.subtitle && <p className="text-slate-600">{edit.subtitle}</p>}</div>
+        {(edit.sections ?? []).filter((x: any) => x.heading || x.body).map((x: any, i: number) => <div key={i}><h3 className="font-semibold">{x.heading}</h3><p className="whitespace-pre-line text-sm text-slate-700">{x.body}</p></div>)}
+        <p className="text-xs text-slate-500">Text preview of this page's content. Layout and images appear as on the website once published.</p></div>}
     </Modal>
   </div>);
 }

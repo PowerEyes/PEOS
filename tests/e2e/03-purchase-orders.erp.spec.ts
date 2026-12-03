@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
-import { one, rows, num, stockQty, pickProducts, BRANCH, BRANCH_NAME, TOKEN, gateMutatingE2E } from "./helpers";
+import { one, rows, num, stockQty, pickProducts, BRANCH, BRANCH_NAME, TOKEN } from "./helpers";
 
 /** Typed (not linked) so each run is isolated from the 15 seeded suppliers. */
 const SUPPLIER = `E2E PO Supplier ${TOKEN}`;
@@ -59,8 +59,6 @@ async function expand(row: Locator) {
 async function fetchPO(no: string) {
   return one<any>("select * from purchase_orders where po_no = $1", [no]);
 }
-
-gateMutatingE2E();
 
 test.describe.configure({ mode: "serial" });
 

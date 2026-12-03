@@ -81,7 +81,7 @@ insert into public.setting_definitions (
   ('tax.gstin', 'gstin', 'tax', 'tax', 'GSTIN', 'org', 'string',
    '""'::jsonb, null, false, false, 'owner', true, 'invoice', true, null, 20),
   ('tax.default_supply_type', 'default_supply_type', 'tax', 'tax', 'Default supply type', 'org', 'enum',
-   '"intrastate"'::jsonb, array['intrastate','interstate']::jsonb, false, false, 'owner', true, 'order', false, null, 30),
+   '"intrastate"'::jsonb, to_jsonb(array['intrastate','interstate']), false, false, 'owner', true, 'order', false, null, 30),
   ('tax.default_state_of_supply', 'default_state_of_supply', 'tax', 'tax', 'Default state of supply', 'org', 'string',
    '"Tamil Nadu"'::jsonb, null, false, false, 'owner', true, 'order', false, null, 40),
   ('tax.invoice_footer', 'invoice_footer', 'tax', 'tax', 'Invoice footer', 'org', 'string',
@@ -122,7 +122,7 @@ insert into public.setting_definitions (
   ('business.timezone', null, 'business', 'business', 'Timezone', 'org', 'string',
    '"Asia/Kolkata"'::jsonb, null, false, false, 'admin', false, 'none', false, 'organizations.timezone', 220),
   ('business.currency', null, 'business', 'business', 'Currency', 'org', 'enum',
-   '"INR"'::jsonb, array['INR']::jsonb, false, false, 'owner', true, 'invoice', true, 'organizations.currency', 230),
+   '"INR"'::jsonb, to_jsonb(array['INR']), false, false, 'owner', true, 'invoice', true, 'organizations.currency', 230),
   ('business.financial_year_start_month', null, 'finance', 'tax', 'Financial year start month', 'org', 'number',
    '4'::jsonb, null, false, false, 'owner', true, 'invoice', true, 'organizations.financial_year_start_month', 240),
 
@@ -192,7 +192,7 @@ insert into public.setting_definitions (
   key, module, section, label, scope, value_type, default_value,
   write_role, requires_approval, sort_order
 )
-select 'module.' || m.key, 'modules', 'modules', 'Enable ' || m.label, 'org', 'boolean',
+select 'module.' || m.key, 'modules', 'modules', 'Enable ' || m.key, 'org', 'boolean',
        'true'::jsonb, 'owner', true, 500 + m.ord
 from (
   values

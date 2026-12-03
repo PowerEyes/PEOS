@@ -20,6 +20,7 @@ export default async function Dashboard({ searchParams }: { searchParams: { d?: 
   const home = landingFor(p?.role_key);
   if (home !== "/" && !searchParams?.d && !searchParams?.denied) redirect(home);
   const isOwner = ['owner','admin'].includes(p?.role_key ?? '');
+  const { data: steps } = isOwner ? await sb.rpc("setup_progress") : { data: null };
   const { data: liveRow } = isOwner ? await sb.from('org_settings').select('value').eq('key','go_live').maybeSingle() : { data: null };
   const scope = resolveScope(p?.role_key ?? "staff", p?.branch_id ?? null, (brs ?? []).map((b) => b.id));
   const scopeName = scope ? brs?.find((b) => b.id === scope)?.name : "All branches";
@@ -116,6 +117,18 @@ export default async function Dashboard({ searchParams }: { searchParams: { d?: 
     .filter((a) => routeAllowed(role, a.href.split("?")[0], perms ?? []));
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      {isOwner && Array.isArray(steps) && steps.some((x: any) => !x.done) && (
+        <section aria-label="Getting started" className="card space-y-3 p-4">
+          <div className="flex items-center justify-between gap-2"><h2 className="font-semibold text-navy-900">Getting started</h2><span className="text-xs text-slate-500">{steps.filter((x: any) => x.done).length} of {steps.length} done</span></div>
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={steps.filter((x: any) => x.done).length} className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-gold-600" style={{ width: `${(steps.filter((x: any) => x.done).length / steps.length) * 100}%` }} /></div>
+          <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
+            {steps.map((x: any) => (
+              <li key={x.step_key} className="flex items-center gap-2">
+                <span aria-hidden className={x.done ? "text-emerald-600" : "text-slate-300"}>{x.done ? "✓" : "○"}</span>
+                {x.done ? <span className="text-slate-500 line-through">{x.title}</span> : <Link href={x.href} className="font-medium text-navy-800 hover:underline">{x.title}</Link>}
+              </li>))}
+          </ul>
+        </section>)}
       {isOwner && !liveRow?.value && <Link href="/setup" className="card block border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Finish setting up your business — open the go-live checklist →</Link>}
       <div>
         <p className="text-slate-500">Welcome back</p>

@@ -8,7 +8,7 @@ import { dbError, inr } from "@poweros/business-rules";
 import { WhatsAppSend } from "@/components/WhatsAppSend";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { shrink } from "@/lib/image";
-import { advanceRepair, saveRepair } from "./actions";
+import { advanceRepair, approveRepairEstimate, saveRepair } from "./actions";
 
 const STATUS_FLOW: Record<string,{next:string;label:string}[]> = {
   pending:[{next:"in_progress",label:"Start repair"},{next:"cancelled",label:"Cancel"}],
@@ -163,7 +163,15 @@ function Detail({ r,onClose }:{r:any|null;onClose:()=>void}) {
   if(!r) return <Modal open={false} onClose={onClose} title="" children={null}/>;
   const c=r.customers; const phone=(c?.whatsapp||c?.phone||"");
   // Pickup message now comes from the message_templates settings.
-  async function go(to:string){ setBusy(true); const res=await advanceRepair(r.id,to,note||undefined); setBusy(false); if(res.error) return toast(res.error,"err"); toast(res.ok!); router.refresh(); }
+  async function go(to:string){
+    const est=(Number(r.repair_charges)||0)+(Number(r.parts_cost)||0);
+    if(to==="in_progress"&&est>0&&!r.estimate_approved_at){
+      const via=(window.prompt(`Customer must approve the estimate of ${inr(est)} before work starts.\nHow did they approve? Type: in_person, phone or whatsapp`,"in_person")||"").trim();
+      if(!via) return;
+      if(!["in_person","phone","whatsapp"].includes(via)) return toast("Type in_person, phone or whatsapp","err");
+      const ap=await approveRepairEstimate(r.id,via as any); if(ap.error) return toast(ap.error,"err");
+    }
+    setBusy(true); const res=await advanceRepair(r.id,to,note||undefined); setBusy(false); if(res.error) return toast(res.error,"err"); toast(res.ok!); router.refresh(); }
   const TONE_C:any={low:"text-slate-500",medium:"text-blue-600",high:"text-amber-700",urgent:"text-rose-600"};
   return(<>
     <Modal open onClose={onClose} wide title={`Repair ${r.code}`} subtitle={`${c?.full_name} | ${c?.vision_id} | ${new Date(r.created_at).toLocaleDateString("en-IN",{dateStyle:"medium"})}`}>

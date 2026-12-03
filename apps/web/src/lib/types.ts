@@ -1,7 +1,7 @@
 export type Product = { id:string;kind:string;sku:string;brand:string|null;model:string;collection:string|null;gender:string;selling_price:number;mrp:number|null;power_eligible:boolean;featured:boolean;new_arrival:boolean;bestseller:boolean;short_desc:string|null;description:string|null;images:string[];attrs:Record<string,any>;in_stock:boolean;stock_qty?:number;today_views?:number; };
 export const imgUrl = (p:string|undefined) => p?`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/${p}`:null;
 /** Public URL for a CMS image in the `site-images` bucket (0023). Null → null so callers keep their emoji/gradient fallback. */
-export const siteImgUrl = (p?:string|null) => p?`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/site-images/${p}`:null;
+export const siteImgUrl = (p?:string|null) => p&&/^https?:\/\//i.test(p)?p:p?`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/site-images/${p}`:null;
 export const inr = (n:number|null|undefined) => n==null?"":`₹${Number(n).toLocaleString("en-IN")}`;
 export const disc = (mrp:number|null,sell:number) => mrp&&mrp>sell?Math.round(((mrp-sell)/mrp)*100):null;
 export const SHAPES = ["Round","Square","Rectangle","Cat Eye","Aviator","Geometric","Browline","Oval"];

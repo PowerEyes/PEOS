@@ -1,5 +1,6 @@
 
 "use client";
+import { progressPhrases, TONE_CLS } from "@/lib/order-progress";
 import { useEffect, useState } from "react";
 import { useSite } from "@/lib/site-context";
 import Link from "next/link";
@@ -122,6 +123,7 @@ export default function TrackOrderPage() {
                   {statusLabel(st)}
                 </span>
               </div>
+              {progressPhrases(order.progress).length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{progressPhrases(order.progress).map((x) => <span key={x.text} className={`rounded-full px-2.5 py-1 text-xs font-medium ${TONE_CLS[x.tone]}`}>{x.text}</span>)}</div>}
 
               {/* Step progress — from the same event history as the logged-in view */}
               <div className="relative">

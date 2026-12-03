@@ -5,7 +5,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { ProductCard } from "@/components/ProductCard";
 import { LensConfigurator } from "@/components/LensConfigurator";
-import { imgUrl, disc, type Product } from "@/lib/types";
+import { imgUrl, inr, disc, type Product } from "@/lib/types";
 import { Heart, Share2, Star, ShoppingBag, MessageCircle, ChevronRight, RotateCcw, Shield, Truck, Wrench, Info } from "lucide-react";
 import { useSite } from "@/lib/site-context";
 import { waHref } from "@/lib/wa";
@@ -17,7 +17,7 @@ function StarBar({ pct, count }: { pct: number; count: number }) {
 }
 
 export function ProductDetail({ product: p, reviews, summary, similar }: { product: Product; reviews: any[]; summary: any; similar: Product[] }) {
-  const { whatsappNumber, currency } = useSite();
+  const { whatsappNumber } = useSite();
   const [imgIdx, setImgIdx] = useState(0);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Description");
   const [withLens, setWithLens] = useState(p.power_eligible);
@@ -29,10 +29,6 @@ export function ProductDetail({ product: p, reviews, summary, similar }: { produ
   const attrs = p.attrs ?? {};
   const tot = summary?.total_reviews ?? 0;
   const avg = summary?.avg_rating ?? 0;
-  const money = (n: unknown) => {
-    const value = Number(n ?? 0).toLocaleString("en-IN");
-    return currency === "INR" ? `₹${value}` : `${currency} ${value}`;
-  };
 
   return (
     <div className="min-h-screen bg-white">
@@ -58,7 +54,7 @@ export function ProductDetail({ product: p, reviews, summary, similar }: { produ
                   : <div className="text-8xl select-none">👓</div>}
               </AnimatePresence>
               {d && <span className="absolute left-4 top-4 rounded-full bg-rose-500 px-3 py-1 text-xs font-bold text-white">{d}% OFF</span>}
-              {p.bestseller && <span className="absolute right-4 top-4 rounded-full bg-gold-500 px-3 py-1 text-xs font-bold text-white">Best Seller</span>}
+              {p.bestseller && <span className="absolute right-4 top-4 rounded-full bg-gold-600 px-3 py-1 text-xs font-bold text-white">Best Seller</span>}
               <div className="absolute bottom-4 flex items-center gap-3 text-xs text-slate-500">
                 <span className="flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 shadow-sm"><RotateCcw size={12}/> 360° View</span>
               </div>
@@ -97,8 +93,8 @@ export function ProductDetail({ product: p, reviews, summary, similar }: { produ
 
             {/* Price */}
             <div className="flex items-baseline gap-3">
-              <span className="text-4xl font-bold text-navy-900">{money(p.selling_price)}</span>
-              {p.mrp && p.mrp > p.selling_price && <><span className="text-xl text-slate-400 line-through">{money(p.mrp)}</span><span className="rounded-full bg-rose-100 px-2 py-0.5 text-sm font-bold text-rose-600">{d}% OFF</span></>}
+              <span className="text-4xl font-bold text-navy-900">{inr(p.selling_price)}</span>
+              {p.mrp && p.mrp > p.selling_price && <><span className="text-xl text-slate-400 line-through">{inr(p.mrp)}</span><span className="rounded-full bg-rose-100 px-2 py-0.5 text-sm font-bold text-rose-600">{d}% OFF</span></>}
             </div>
             <p className="text-xs text-slate-500">Inclusive of all taxes &nbsp;·&nbsp; SKU: {p.sku}</p>
 

@@ -135,7 +135,20 @@ type CheckoutStart = {
   planName?: string;
 };
 
-export async function createCheckoutOrder(planId: string): Promise<CheckoutStart> {
+/** Shows the effect of a coupon before payment. The same rules run again when checkout starts. */
+export async function previewCoupon(planId: string, code: string): Promise<{ error?: string; discountMinor?: number; totalMinor?: number }> {
+  const a = await ownerCtx();
+  if (a.error || !a.sb) return { error: a.error };
+  const { data: plan } = await a.sb.from("billing_plans").select("code, price_minor, active, is_public").eq("id", planId).maybeSingle();
+  if (!plan || !plan.active || !plan.is_public || !(Number(plan.price_minor) > 0)) return { error: "That plan is not available for purchase." };
+  const { data } = await supabaseBilling().rpc("validate_coupon", { p_org: a.orgId, p_code: code, p_plan_code: plan.code, p_price: Number(plan.price_minor) });
+  const r = Array.isArray(data) ? data[0] : data;
+  if (!r || r.error) return { error: r?.error || "This coupon is not valid." };
+  const split = splitGst(Number(plan.price_minor) - Number(r.discount_minor), await gstRateBp());
+  return { discountMinor: Number(r.discount_minor), totalMinor: split.totalMinor };
+}
+
+export async function createCheckoutOrder(planId: string, couponCode?: string): Promise<CheckoutStart> {
   const a = await ownerCtx();
   if (a.error || !a.sb) return { error: a.error };
 
@@ -149,7 +162,14 @@ export async function createCheckoutOrder(planId: string): Promise<CheckoutStart
   if (gate === "free") return { error: "This plan is free — choose it from the plan selector instead." };
   if (!isRazorpayConfigured()) return { error: "Online payments are not configured on this deployment yet." };
 
-  const split = splitGst(Number(plan.price_minor), await gstRateBp());
+  let discount = 0, couponId: string | null = null;
+  if (couponCode?.trim()) {
+    const { data: v } = await supabaseBilling().rpc("validate_coupon", { p_org: a.orgId, p_code: couponCode, p_plan_code: plan.code, p_price: Number(plan.price_minor) });
+    const r = Array.isArray(v) ? v[0] : v;
+    if (!r || r.error) return { error: r?.error || "This coupon is not valid." };
+    discount = Number(r.discount_minor); couponId = r.coupon_id;
+  }
+  const split = splitGst(Number(plan.price_minor) - discount, await gstRateBp());
   const currency = plan.currency || "INR";
 
   let order;
@@ -182,9 +202,14 @@ export async function createCheckoutOrder(planId: string): Promise<CheckoutStart
     status: "issued",
     due_at: new Date(Date.now() + 30 * 86400000).toISOString(),
     provider_order_id: order.id,
+    discount_minor: discount,
   }).select("id, invoice_no").single();
   if (error || !invoice) return { error: `Checkout could not be recorded: ${error?.message ?? "no invoice"}` };
 
+  if (couponId && discount > 0) {
+    const { error: eRed } = await db.from("billing_coupon_redemptions").insert({ coupon_id: couponId, org_id: a.orgId, invoice_id: invoice.id, discount_minor: discount });
+    if (eRed) { await db.from("subscription_invoices").update({ status: "void" }).eq("id", invoice.id); return { error: "Could not apply the coupon. Please try again." }; }
+  }
   await logEvent(a.sb, a.orgId!, "subscription.checkout_started", {
     plan_id: plan.id, order_id: order.id, invoice_id: invoice.id, amount_minor: split.totalMinor,
   });

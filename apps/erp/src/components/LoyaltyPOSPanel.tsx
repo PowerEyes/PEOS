@@ -128,7 +128,7 @@ export function LoyaltyPOSPanel({ customerId, billAmount, onRedeemChange }: Prop
               </div>
               <div className="flex gap-2">
                 <button type="button" onClick={()=>setRedeemPts(0)} className="flex-1 rounded-xl border border-slate-200 py-2 text-xs font-medium hover:bg-slate-50">Clear</button>
-                <button type="button" onClick={()=>setRedeemPts(maxRedeemable)} className="flex-1 rounded-xl bg-gold-500 py-2 text-xs font-bold text-white hover:bg-gold-600">Use Max ({inr(Math.floor(maxRedeemable/rules.redeem_rate)*10)})</button>
+                <button type="button" onClick={()=>setRedeemPts(maxRedeemable)} className="flex-1 rounded-xl bg-gold-600 py-2 text-xs font-bold text-white hover:bg-gold-700">Use Max ({inr(Math.floor(maxRedeemable/rules.redeem_rate)*10)})</button>
               </div>
             </div>
           ) : (

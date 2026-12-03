@@ -80,10 +80,10 @@ select pg_temp.expect_ok(
   $q$insert into staff_invitations (org_id, email, role_key, branch_id)
        select org, 'rm-invite-check@test.dev', 'optometrist', branch from _r$q$,
   'staff_invitations accepts an optometrist invitation');
-select pg_temp.expect_err(
-  $q$insert into staff_invitations (org_id, email, role_key, branch_id)
-       select org, 'rm-invite-owner@test.dev', 'owner', branch from _r$q$,
-  'staff_invitations rejects owner invitations');
+-- Owner invitations are service-role only (platform registration): tenants have no INSERT policy.
+do $$ begin
+  if exists (select 1 from pg_policies where tablename='staff_invitations' and cmd in ('INSERT','ALL')) then raise exception 'FAIL: tenants must have no INSERT policy on staff_invitations'; end if;
+  raise notice 'ok   owner invitations are service-role only'; end $$;
 
 -- ══ Default grants: new organisation + backfill of existing ones ════════════
 select pg_temp.expect_rows(

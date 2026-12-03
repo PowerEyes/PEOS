@@ -14,6 +14,7 @@ export default async function DashboardPage({
   const session = await getSiteSession();
   if (!session) redirect("/auth/login?next=/dashboard");
 
+  const erpUrl = (process.env.NEXT_PUBLIC_ERP_URL || "").replace(/\/$/, "");
   const orgId = session.primaryOrganisationId;
   const admin = createAdminClient();
 
@@ -24,8 +25,8 @@ export default async function DashboardPage({
   const [{ data: subscription }, branches, customers, sales] = await Promise.all([
     orgId
       ? admin
-          .from("organization_subscriptions")
-          .select("id,plan_id,status,current_period_end")
+          .from("org_subscriptions")
+          .select("id,status,current_period_end,billing_plans(name)")
           .eq("org_id", orgId)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -55,11 +56,21 @@ export default async function DashboardPage({
           <LogoutButton />
         </div>
 
-        {searchParams.subscribed === "1" && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-4 text-sm">
-            Payment received. Your subscription is now active.
-          </div>
-        )}
+        {(() => {
+          const st = (subscription as any)?.status as string | undefined;
+          const end = org?.trial_ends_at ? new Date(org.trial_ends_at) : null;
+          const days = end ? Math.ceil((end.getTime() - Date.now()) / 864e5) : null;
+          const msg = st === "trialing" && days != null ? (days > 0 ? `Your free trial ends in ${days} day${days === 1 ? "" : "s"}.` : "Your free trial ends today.")
+            : st === "expired" ? "Your trial has ended. Your data is safe — choose a plan to keep working."
+            : st === "past_due" || st === "grace" ? "Your last payment did not go through. Pay the open invoice to avoid a pause."
+            : null;
+          return msg ? (
+            <div role="status" className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-4 flex flex-wrap justify-between items-center gap-3">
+              <span className="text-sm">{msg}</span>
+              <a href={`${erpUrl}/subscription`} className="px-4 py-2 bg-navy-900 text-white rounded-lg text-sm">Choose or pay for a plan</a>
+            </div>) : null;
+        })()}
+
         {session.requiresOnboarding && (
           <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 flex justify-between items-center gap-4">
             <span className="text-sm">Finish setting up your business to unlock the ERP.</span>
@@ -83,7 +94,7 @@ export default async function DashboardPage({
           <dl className="grid md:grid-cols-2 gap-y-4 gap-x-8 text-sm">
             {[
               ["Organisation", org?.name || "—"],
-              ["Plan", subscription?.plan_id || org?.plan || "starter"],
+              ["Plan", (subscription as any)?.billing_plans?.name || "—"],
               ["Subscription status", subscription?.status || "none"],
               ["Trial ends", org?.trial_ends_at ? new Date(org.trial_ends_at).toLocaleDateString("en-IN") : "—"],
               ["GSTIN", org?.gstin || "—"],
@@ -96,11 +107,11 @@ export default async function DashboardPage({
             ))}
           </dl>
           <div className="mt-6 flex gap-3">
-            <Link href="/subscribe" className="px-4 py-2 bg-navy-900 text-white rounded-lg text-sm">
+            <a href={`${erpUrl}/subscription`} className="px-4 py-2 bg-navy-900 text-white rounded-lg text-sm">
               Manage subscription
-            </Link>
+            </a>
             <a
-              href="http://localhost:3001"
+              href={erpUrl}
               className="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700"
             >
               Open ERP

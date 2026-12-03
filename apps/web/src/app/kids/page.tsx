@@ -95,7 +95,7 @@ export default async function KidsPage({ searchParams }: { searchParams: Record<
                 {["First test at age 3–4 before starting school","Then annually through school years","Immediately if they squint, sit close to TV, or complain of headaches","Annual tests recommended for children already wearing glasses"].map(t=>(
                   <li key={t} className="flex items-start gap-2"><span className="text-gold-400 mt-0.5 shrink-0">✓</span>{t}</li>))}
               </ul>
-              <Link href="/eye-test" className="mt-4 inline-flex rounded-xl bg-gold-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-gold-600 transition">Book Free Kids Eye Test →</Link>
+              <Link href="/eye-test" className="mt-4 inline-flex rounded-xl bg-gold-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-gold-700 transition">Book Free Kids Eye Test →</Link>
             </div>
             <div className="rounded-xl bg-white/10 p-5 text-sm">
               <p className="font-bold text-gold-400 mb-2">Signs your child may need glasses</p>

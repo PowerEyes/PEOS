@@ -10,6 +10,6 @@ export function BackupActions({ connected }: { connected: boolean }) {
       <button disabled={pending} onClick={() => go(backupNow)} className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50">{pending ? "Backing up…" : "Back up now"}</button>
       <button disabled={pending} onClick={() => confirm("Disconnect Google Drive? Automatic backups will stop.") && go(disconnectDrive)} className="rounded-lg border px-3 py-2 text-sm">Disconnect</button></>
       : <a href="/api/google/connect" className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white">Connect Google Drive</a>}
-    <a href="/api/backup/download" className="rounded-lg border px-3 py-2 text-sm">Download a copy</a></div>
+    <a href="/api/backup/download" className="rounded-lg border px-3 py-2 text-sm">Download all my data</a></div>
     {msg && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${msg.bad ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{msg.t}</p>}</div>);
 }

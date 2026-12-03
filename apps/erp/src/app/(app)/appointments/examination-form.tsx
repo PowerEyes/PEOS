@@ -245,7 +245,7 @@ export function ExaminationForm({ customerId, appointmentId, existingExam, onClo
           ? <button type="button" onClick={() => setStep(s=>s+1)} className="flex-1 rounded-xl bg-navy-800 py-2.5 text-sm font-bold text-white hover:bg-navy-700 transition flex items-center justify-center gap-1">
               Next: {STEPS[step+1]}<ChevronRight size={15}/>
             </button>
-          : <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-gold-500 py-2.5 text-sm font-bold text-white hover:bg-gold-600 transition disabled:opacity-60 flex items-center justify-center gap-2">
+          : <button type="submit" disabled={saving} className="flex-1 rounded-xl bg-gold-600 py-2.5 text-sm font-bold text-white hover:bg-gold-700 transition disabled:opacity-60 flex items-center justify-center gap-2">
               <Check size={15}/>{saving?"Saving…":"Save Examination & Create Prescription"}
             </button>}
       </div>

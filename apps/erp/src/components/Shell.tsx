@@ -5,7 +5,7 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { AppFooter } from "./AppFooter";
 import { CommandPalette } from "./CommandPalette";
-import { ScopeProvider } from "./ScopeContext";
+import { ScopeProvider, UserNameProvider } from "./ScopeContext";
 import { getShellCounts, type ShellCounts } from "@/app/(app)/shell-actions";
 
 export function Shell({ children, user, branches = [], tenantName, scope = null, platform = false, version, webUrl }: {
@@ -30,7 +30,7 @@ export function Shell({ children, user, branches = [], tenantName, scope = null,
       drawerOpen={drawer} onClose={() => setDrawer(false)} badges={counts?.badges ?? {}} />
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <TopBar user={user} branches={branches} scope={scope} counts={counts} loading={loading} onMenu={() => setDrawer(true)} onToggleCollapse={toggle} onSearch={() => setPal(true)} />
-      <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8"><ScopeProvider value={scope}>{children}</ScopeProvider></main>
+      <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8"><UserNameProvider value={user.name}><ScopeProvider value={scope}>{children}</ScopeProvider></UserNameProvider></main>
       <AppFooter tenantName={tenantName} branchLabel={branchLabel} version={version} webUrl={webUrl} />
     </div>
     <CommandPalette open={pal} onClose={() => setPal(false)} role={user.role} perms={user.perms} />

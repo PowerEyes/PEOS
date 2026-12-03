@@ -21,3 +21,8 @@ apps/*/.next-verify/
 /services/ocr/.venv/
 /services/ocr/models/
 /services/ocr/.env
+
+# Accidental Windows duplicate copies and shell-redirect debris — never commit
+**/* - Copy*
+/tatus*
+/session_summary.md

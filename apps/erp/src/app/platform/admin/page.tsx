@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requirePlatform } from "@/lib/platform-guard";
 import { PlatformUsersPanel } from "./users-panel";
+import { StaffTwoFactor } from "./staff-2fa";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,10 @@ export default async function PlatformAdmin() {
     admin.from("platform_users").select("*").order("created_at", { ascending: false }).limit(100),
     admin.from("platform_audit_logs").select("*").order("created_at", { ascending: false }).limit(50),
   ]);
+  const staff = await Promise.all((users ?? []).filter((u: any) => u.is_active).map(async (u: any) => {
+    const { data } = await admin.auth.admin.mfa.listFactors({ userId: u.user_id });
+    return { user_id: u.user_id as string, email: u.email as string, enrolled: !!data?.factors?.some((f: any) => f.status === "verified") };
+  }));
   return (
     <div className="space-y-6">
       <div>
@@ -18,6 +23,7 @@ export default async function PlatformAdmin() {
         <p className="text-sm text-slate-400">Platform users, roles and audit trail.</p>
       </div>
       <PlatformUsersPanel users={users ?? []} canManage={pu.platform_role === "super_admin"} />
+      <StaffTwoFactor rows={staff} canManage={pu.platform_role === "super_admin"} />
       <div className="rounded-xl border border-slate-800 p-4">
         <p className="mb-2 text-sm font-semibold">Audit log</p>
         <ul className="space-y-1 text-xs text-slate-400">

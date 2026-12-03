@@ -67,7 +67,7 @@ export function CompareBar() {
             <div className="h-10 w-10 shrink-0 rounded-lg border-2 border-dashed border-white/20 flex items-center justify-center text-white/40 text-xl">+</div>)}
         </div>
         <Link href={`/compare?ids=${ids.join(",")}`}
-          className="shrink-0 rounded-xl bg-gold-500 px-4 py-2 text-xs font-bold text-white hover:bg-gold-600 transition whitespace-nowrap">
+          className="shrink-0 rounded-xl bg-gold-600 px-4 py-2 text-xs font-bold text-white hover:bg-gold-700 transition whitespace-nowrap">
           Compare {ids.length}
         </Link>
         <button onClick={() => { localStorage.setItem(KEY,"[]"); window.dispatchEvent(new Event("pe_compare_update")); }}

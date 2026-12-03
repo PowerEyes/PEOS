@@ -304,7 +304,7 @@ export default async function OrderDetailPage({ params }: { params: { id: string
               </Link>)}
             {balance > 0 && !terminal && (
               <a href={waHref(site.whatsappNumber, `I need to pay the balance for order ${order.code}`)} target="_blank"
-                className="flex items-center justify-center gap-2 rounded-xl bg-gold-500 px-4 py-3 text-sm font-semibold text-white hover:bg-gold-600 transition">
+                className="flex items-center justify-center gap-2 rounded-xl bg-gold-600 px-4 py-3 text-sm font-semibold text-white hover:bg-gold-700 transition">
                 Pay Balance {inr(balance)}
               </a>)}
           </div>

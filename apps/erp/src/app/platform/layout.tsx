@@ -10,8 +10,12 @@ const NAV = [
   { label: "Plans", href: "/platform/plans" },
   { label: "Subscriptions", href: "/platform/subscriptions" },
   { label: "Billing", href: "/platform/billing" },
+  { label: "Metrics", href: "/platform/metrics" },
+  { label: "Coupons", href: "/platform/coupons" },
   { label: "Administration", href: "/platform/admin" },
   { label: "Support", href: "/platform/support" },
+  { label: "Support access", href: "/platform/support-access" },
+  { label: "Logs", href: "/platform/logs" },
 ];
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {

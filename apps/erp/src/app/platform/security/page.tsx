@@ -1,5 +1,7 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { EnforcementCard } from "./enforcement-card";
+import { AccessCard } from "./access-card";
+import { getPlatformUser, clientIp } from "@/lib/platform-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,8 @@ export default async function PlatformSecurityPage() {
     sb.from("platform_audit_logs").select("actor_id").gte("created_at", dayAgo).limit(1000),
   ]);
 
+  const { data: ipRow } = await sb.from("platform_settings").select("value").eq("key", "platform_ip_allowlist").maybeSingle();
+  const pu = await getPlatformUser();
   const mode = typeof modeRow?.value === "string" ? modeRow.value : "log";
   const activeActors = new Set((actors ?? []).map((a: any) => a.actor_id).filter(Boolean)).size;
 
@@ -27,6 +31,7 @@ export default async function PlatformSecurityPage() {
       </div>
 
       <EnforcementCard mode={mode} />
+      <AccessCard allowlist={Array.isArray(ipRow?.value) ? (ipRow!.value as string[]) : []} myIp={clientIp()} canManage={pu?.platform_role === "super_admin"} />
 
       <div className="card p-5">
         <h3 className="font-semibold text-navy-900 mb-3">Recent Security Events</h3>

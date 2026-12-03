@@ -135,7 +135,7 @@ export function Header({ portal = false }: { portal?: boolean }) {
         {logo && (
         <Link href="/" className="flex shrink-0 items-center gap-2">
           {logo.image
-            ? <img src={siteImgUrl(logo.image)!} alt={logo.imageAlt || logo.title} className="h-10 w-10 shrink-0 rounded-full object-cover"/>
+            ? <img src={siteImgUrl(logo.image)!} alt={logo.imageAlt || logo.title} className="h-10 w-auto max-w-[9rem] shrink-0 object-contain"/>
             : <div className="grid h-10 w-10 place-items-center rounded-full bg-navy-900 text-white font-bold text-lg select-none">{logo.icon}</div>}
           <div className="block">
             <p className="font-extrabold text-navy-900 text-sm sm:text-base leading-tight">{logo.title}{logo.badge ? <> <span className="text-gold-500">{logo.badge}</span></> : null}</p>
@@ -226,7 +226,7 @@ export function Header({ portal = false }: { portal?: boolean }) {
           </Link>
           <Link href="/cart" className="relative flex flex-col items-center rounded-full p-2 hover:bg-slate-100" aria-label="Cart">
             <ShoppingBag size={20}/>
-            {count > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full bg-gold-500 text-[9px] font-bold text-white">{count > 9 ? "9+" : count}</span>}
+            {count > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full bg-gold-600 text-[9px] font-bold text-white">{count > 9 ? "9+" : count}</span>}
             <span className="text-[9px] text-slate-500 hidden sm:block">Cart</span>
           </Link>
           <button onClick={() => setMobileOpen(true)} className="rounded-full p-2 hover:bg-slate-100 lg:hidden" aria-label="Menu"><Menu size={20}/></button>
@@ -325,7 +325,7 @@ export function Header({ portal = false }: { portal?: boolean }) {
                   <Link key={l.label} href={l.href} onClick={()=>setMobileOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-navy-50 hover:text-navy-900 transition">{l.label}</Link>))}
               </div>
               <div className="border-t border-slate-100 p-4 space-y-2">
-                <Link href="/eye-test" onClick={()=>setMobileOpen(false)} className="flex items-center justify-center gap-2 rounded-xl bg-gold-500 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-gold-600 transition">👁 Book Eye Test</Link>
+                <Link href="/eye-test" onClick={()=>setMobileOpen(false)} className="flex items-center justify-center gap-2 rounded-xl bg-gold-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-gold-700 transition">👁 Book Eye Test</Link>
                 {!portal && (
                   <Link href="/repair" onClick={()=>setMobileOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-gold-400 px-4 py-2.5 text-sm font-semibold text-navy-900 transition hover:bg-gold-50">🔧 Register a Repair (no login)</Link>
                 )}
@@ -354,7 +354,7 @@ export function Header({ portal = false }: { portal?: boolean }) {
           <Link href="/cart" className="relative flex flex-col items-center justify-center py-1 px-3 text-slate-600 hover:text-navy-900 transition active:scale-95">
             <ShoppingBag size={18} />
             {count > 0 && (
-              <span className="absolute top-0 right-2 grid h-4 w-4 place-items-center rounded-full bg-gold-500 text-[9px] font-bold text-white shadow-sm">
+              <span className="absolute top-0 right-2 grid h-4 w-4 place-items-center rounded-full bg-gold-600 text-[9px] font-bold text-white shadow-sm">
                 {count > 9 ? "9+" : count}
               </span>
             )}

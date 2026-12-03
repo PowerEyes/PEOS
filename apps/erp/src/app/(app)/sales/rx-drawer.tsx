@@ -1,4 +1,5 @@
 "use client";
+import { useCurrentUserName } from "@/components/ScopeContext";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Drawer, RxInput, useToast } from "@poweros/ui";
@@ -45,7 +46,8 @@ export function PosRxDrawer({ open, onClose, customerId, onCreated }:
   const [method, setMethod] = useState<"start" | "manual" | "external">("start");
   const [v, setV] = useState<RxValues>(emptyRx());
   const [practice, setPractice] = useState("");
-  const [examinedBy, setExaminedBy] = useState("");
+  const currentUser = useCurrentUserName();
+  const [examinedBy, setExaminedBy] = useState(currentUser);
   const [validTill, setValidTill] = useState(new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10));
   const [blob, setBlob] = useState<Blob | null>(null);
   const [preview, setPreview] = useState("");

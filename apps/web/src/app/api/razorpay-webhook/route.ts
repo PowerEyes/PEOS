@@ -30,6 +30,22 @@ export async function POST(req: Request) {
 
   const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, svcKey);
 
+  // Replay ledger: a provider retry or an attacker replaying a signed body is processed at most once.
+  const evId = req.headers.get("x-razorpay-event-id") || crypto.createHash("sha256").update(rawBody).digest("hex");
+  const { data: first, error: ledgerErr } = await sb.rpc("record_webhook_event", { p_provider: "razorpay", p_event_id: evId, p_type: String(event?.event ?? ""), p_sha: crypto.createHash("sha256").update(rawBody).digest("hex") });
+  if (ledgerErr) return NextResponse.json({ error: "Ledger unavailable" }, { status: 503 });
+  if (first === false) return NextResponse.json({ ok: true, duplicate: true });
+  let res: Response;
+  try { res = await handleEvent(event, sb, orgId); }
+  catch (e: any) {
+    await sb.rpc("finish_webhook_event", { p_provider: "razorpay", p_event_id: evId, p_status: "failed", p_error: String(e?.message ?? e).slice(0, 300) });
+    return NextResponse.json({ error: "Processing failed" }, { status: 500 });
+  }
+  await sb.rpc("finish_webhook_event", { p_provider: "razorpay", p_event_id: evId, p_status: res.status >= 500 ? "failed" : "processed" });
+  return res;
+}
+
+async function handleEvent(event: any, sb: any, orgId: string): Promise<Response> {
   // ── payment.captured ─────────────────────────────────────────────────────
   if (event.event === "payment.captured") {
     const payment = event.payload?.payment?.entity;

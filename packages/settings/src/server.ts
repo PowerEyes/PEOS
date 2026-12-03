@@ -1,7 +1,7 @@
-import { canonicalSettingKey, moduleSettingKey } from "./keys.ts";
-import { BUILTIN_SETTING_DEFINITIONS } from "./defaults.ts";
-import { SettingError } from "./errors.ts";
-import { validateSettingValue } from "./schemas.ts";
+import { canonicalSettingKey, moduleSettingKey } from "./keys";
+import { BUILTIN_SETTING_DEFINITIONS } from "./defaults";
+import { SettingError } from "./errors";
+import { validateSettingValue } from "./schemas";
 import type {
   CatalogSettingDefinition,
   SettingDefinition,

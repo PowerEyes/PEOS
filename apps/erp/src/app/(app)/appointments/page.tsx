@@ -190,7 +190,7 @@ export default function AppointmentsPage() {
                       <div className="flex flex-wrap sm:flex-col gap-2 shrink-0 w-full sm:w-auto items-center sm:items-end justify-between sm:justify-start pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                         {["confirmed","arrived","scheduled"].includes(a.status) && c?.id && (
                           <button onClick={()=>setExamAppt(a)}
-                            className="flex items-center gap-1.5 rounded-lg bg-gold-500 px-3 py-2 text-xs font-bold text-white hover:bg-gold-600 transition">
+                            className="flex items-center gap-1.5 rounded-lg bg-gold-600 px-3 py-2 text-xs font-bold text-white hover:bg-gold-700 transition">
                             <Eye size={13}/>Eye Exam
                           </button>)}
                         <button onClick={()=>setEditAppt(a)}

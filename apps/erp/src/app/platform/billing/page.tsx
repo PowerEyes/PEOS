@@ -1,10 +1,12 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requirePlatform } from "@/lib/platform-guard";
+import { InvoiceActions } from "./invoice-actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlatformBilling() {
-  await requirePlatform();
+  const pu = await requirePlatform();
+  const canRefund = ["super_admin", "billing"].includes(pu.platform_role);
   const admin = supabaseAdmin();
   const [{ data: invoices }, { data: payments }, { data: orgs }] = await Promise.all([
     admin.from("subscription_invoices").select("*").order("issued_at", { ascending: false }).limit(100),
@@ -30,12 +32,12 @@ export default async function PlatformBilling() {
         <div className="rounded-xl border border-slate-800 p-4">
           <p className="mb-2 text-sm font-semibold">Invoices</p>
           <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase text-slate-500"><tr><th className="py-1">Company</th><th>Amount</th><th>Status</th></tr></thead>
+            <thead className="text-left text-xs uppercase text-slate-500"><tr><th className="py-1">Company</th><th>Amount</th><th>Status</th><th></th></tr></thead>
             <tbody className="divide-y divide-slate-800">
               {(invoices ?? []).map((i: any) => (
-                <tr key={i.id}><td className="py-2">{orgName.get(i.org_id) ?? "—"}</td><td>₹{(Number(i.amount_minor) / 100).toFixed(2)}</td><td className="capitalize text-slate-400">{i.status}</td></tr>
+                <tr key={i.id}><td className="py-2">{orgName.get(i.org_id) ?? "—"}</td><td>₹{(Number(i.amount_minor) / 100).toFixed(2)}</td><td className="capitalize text-slate-400">{i.status}</td><td>{canRefund && (i.status === "paid") && <InvoiceActions invoiceId={i.id} totalRupees={Number(i.amount_minor) / 100} />}</td></tr>
               ))}
-              {!(invoices ?? []).length && <tr><td colSpan={3} className="py-3 text-slate-500">No invoices.</td></tr>}
+              {!(invoices ?? []).length && <tr><td colSpan={4} className="py-3 text-slate-500">No invoices.</td></tr>}
             </tbody>
           </table>
         </div>

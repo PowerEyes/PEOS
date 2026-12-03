@@ -47,7 +47,7 @@ export default function NewOrganisationPage() {
         {[
           ["name", "Organisation name", true],
           ["legal_name", "Legal name", false],
-          ["business_email", "Business email", false],
+          ["business_email", "Owner email (receives the invitation)", true],
           ["business_phone", "Business phone", false],
         ].map(([name, label, required]) => (
           <div key={name as string}>

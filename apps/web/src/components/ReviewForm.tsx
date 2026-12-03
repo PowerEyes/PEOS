@@ -1,9 +1,11 @@
 
 "use client";
 import { useState } from "react";
-import { Star, Check } from "lucide-react";
+import { getTenantOrg } from "@/lib/tenant-client";
+import { Star, X, Check, Camera } from "lucide-react";
 import { useToast } from "@poweros/ui";
-import { useSite } from "@/lib/site-context";
+import { dbError } from "@poweros/business-rules";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 export function ReviewForm({ productId, productName, onClose }: {
   productId: string; productName: string; onClose: () => void;
@@ -18,39 +20,36 @@ export function ReviewForm({ productId, productName, onClose }: {
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
   const toast = useToast();
-  const { reviewMinLength } = useSite();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (rating === 0) return setErr("Please select a star rating.");
-    if (body.trim().length < reviewMinLength) {
-      return setErr(`Review must be at least ${reviewMinLength} characters.`);
-    }
+    if (body.trim().length < 10) return setErr("Review must be at least 10 characters.");
     setBusy(true); setErr("");
-    try {
-      // The API validates, rate-limits and binds the review to the request org;
-      // the browser must never write product_reviews directly.
-      const res = await fetch("/api/reviews", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          product_id: productId,
-          rating,
-          title: title.trim(),
-          body: body.trim(),
-          name: name.trim(),
-          email: email.trim(),
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      setBusy(false);
-      if (!res.ok) return setErr(data?.error || "Review could not be submitted. Please try again.");
-      setDone(true);
-      toast("Review submitted for approval");
-    } catch {
-      setBusy(false);
-      setErr("Review could not be submitted. Please check your connection.");
+    const sb = supabaseBrowser();
+    // Check if logged in to link verified purchase
+    const { data: { user } } = await sb.auth.getUser();
+    let customerId: string | null = null;
+    if (user) {
+      const { data: c } = await sb.from("customers").select("id").eq("auth_user_id", user.id).maybeSingle();
+      customerId = c?.id ?? null;
     }
+    const { error } = await sb.from("product_reviews").insert({
+      product_id: productId,
+      org_id: await getTenantOrg(),
+      reviewer_name: name.trim() || (user?.user_metadata?.full_name ?? "Customer"),
+      reviewer_email: email.trim() || user?.email || null,
+      customer_id: customerId,
+      rating,
+      title: title.trim() || null,
+      body: body.trim(),
+      verified_purchase: !!customerId,
+      status: "pending",
+    });
+    setBusy(false);
+    if (error) return setErr(dbError(error.message));
+    setDone(true);
+    toast("Review submitted for approval");
   }
 
   if (done) return (
@@ -111,7 +110,7 @@ export function ReviewForm({ productId, productName, onClose }: {
           <textarea value={body} onChange={e=>setBody(e.target.value)} required rows={4}
             placeholder="Tell others about the quality, fit, and your overall experience..."
             className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-navy-700 resize-none"/>
-          <p className="text-xs text-slate-400 mt-1">Minimum {reviewMinLength} characters · {body.length}/500 characters</p>
+          <p className="text-xs text-slate-400 mt-1">{body.length}/500 characters</p>
         </label>
         {err && <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">{err}</div>}
         <div className="flex gap-3 pt-1">

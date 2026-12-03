@@ -101,7 +101,8 @@ cross join lateral (values
 insert into public.profiles (id, org_id, full_name, role_key, is_approved, deactivated)
 select owner, org, 'Rx Owner', 'owner', true, false from _rx
 union all select optometrist, org, 'Rx Optometrist', 'optometrist', true, false from _rx
-union all select cashier, org, 'Rx Cashier', 'cashier', true, false from _rx;
+union all select cashier, org, 'Rx Cashier', 'cashier', true, false from _rx
+on conflict (id) do update set org_id = excluded.org_id, full_name = excluded.full_name, role_key = excluded.role_key, is_approved = true, deactivated = false;
 
 insert into public.branches (id, org_id, code, name)
 select branch, org, 'RX-MAIN', 'Rx Main' from _rx
@@ -137,7 +138,7 @@ select pg_temp.as_service();
 insert into public.prescriptions
   (id, org_id, branch_id, customer_id, rx_date, valid_till, status, review_status, od_sph, os_sph)
 select rx_no_actor, org, branch, customer, now(), current_date + 30, 'active', 'approved', -7, -7 from _rx;
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true), set_config('request.jwt.claims','',true);
 
 -- Simulate a legacy sale that was placed before the strict gate existed. The
 -- trigger is disabled only inside this rolled-back transaction.
@@ -186,6 +187,7 @@ select pg_temp.expect_rows($q$
      and reason = 'staging verification'
 $q$, 1, 'approval writes a dedicated prescription audit row');
 
+reset role; select set_config('request.jwt.claim.sub','',true), set_config('request.jwt.claims','',true);
 -- A valid same-org, active, unexpired, approved Rx is sellable.
 insert into public.sales
   (org_id, branch_id, customer_id, prescription_id, grand_total, kind, status)
@@ -246,7 +248,7 @@ select public.set_prescription_review((select rx_inactive from _rx), 'approve', 
 
 select pg_temp.as_service();
 update public.prescriptions set status = 'rejected' where id = (select rx_inactive from _rx);
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true), set_config('request.jwt.claims','',true);
 
 select pg_temp.as_user((select owner from _rx));
 select pg_temp.expect_error($q$
@@ -316,13 +318,14 @@ select pg_temp.expect_rows($q$
      and (p.valid_till is null or p.valid_till >= current_date)
      and exists (select 1 from public.sales s where s.prescription_id = p.id)
      and (p.review_status is distinct from 'approved' or p.approved_by is null)
-$q$, 0, 'no active sale-linked Rx in this org remains unapproved');
+     and not exists (select 1 from public.prescription_audit_log a where a.prescription_id = p.id and a.action = 'corrected')
+$q$, 0, 'no active sale-linked Rx remains unapproved (clinician-edited Rx are left for re-review)');
 
 select pg_temp.expect_error($q$
   update public.prescription_audit_log set reason = 'tampered'
    where prescription_id = (select rx_sale_linked from _rx)
 $q$, 'append-only', 'prescription audit log cannot be rewritten');
 
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true), set_config('request.jwt.claims','',true);
 rollback;
 \echo 'ALL PRESCRIPTION APPROVAL CHECKS PASSED'

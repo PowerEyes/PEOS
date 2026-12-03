@@ -1,6 +1,6 @@
-import { moduleSettingKey } from "./keys.ts";
-import { MODULE_REGISTRY } from "./modules.ts";
-import type { SettingDefinition, SettingValueType, SnapshotPolicy } from "./types.ts";
+import { moduleSettingKey } from "./keys";
+import { MODULE_REGISTRY } from "./modules";
+import type { SettingDefinition, SettingValueType, SnapshotPolicy } from "./types";
 
 type DefineInput = Pick<
   SettingDefinition,
@@ -80,26 +80,6 @@ export const BUILTIN_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   define({ key: "crm.cart_recovery_hours", module: "crm", section: "loyalty", label: "Cart recovery delay hours", scope: "org", valueType: "number", defaultValue: 4, writeRole: "admin", storageRef: "crm_settings.cart_recovery_hours", sortOrder: 380 }),
   define({ key: "crm.wa_provider", module: "crm", section: "loyalty", label: "WhatsApp provider", scope: "org", valueType: "string", defaultValue: "wa.me", writeRole: "admin", storageRef: "crm_settings.wa_provider", sortOrder: 390 }),
   define({ key: "loyalty.earn_rate", module: "loyalty", section: "loyalty", label: "Loyalty earn rate", scope: "org", valueType: "number", defaultValue: 10, writeRole: "admin", affectsTransactions: true, snapshotPolicy: "order", storageRef: "loyalty_rules.earn_rate", sortOrder: 400 }),
-
-  // Public storefront values. These are non-secret by design and are projected
-  // through public_storefront_settings only (never from integration secrets).
-  define({ key: "storefront.delivery_fee", module: "storefront", section: "checkout", label: "Delivery fee", scope: "org", valueType: "number", defaultValue: 99, isPublic: true, writeRole: "admin", affectsTransactions: true, snapshotPolicy: "order", sortOrder: 450 }),
-  define({ key: "storefront.free_shipping_threshold", module: "storefront", section: "checkout", label: "Free shipping threshold", scope: "org", valueType: "number", defaultValue: 999, isPublic: true, writeRole: "admin", affectsTransactions: true, snapshotPolicy: "order", sortOrder: 460 }),
-  define({ key: "storefront.theme_accent", module: "storefront", section: "branding", label: "Theme accent colour", scope: "org", valueType: "string", defaultValue: "#C48A3F", isPublic: true, writeRole: "admin", sortOrder: 470 }),
-  define({ key: "storefront.currency", module: "storefront", section: "checkout", label: "Storefront currency", scope: "org", valueType: "string", defaultValue: "INR", isPublic: true, writeRole: "admin", affectsTransactions: true, snapshotPolicy: "order", sortOrder: 480 }),
-  define({ key: "storefront.referral_points", module: "storefront", section: "loyalty", label: "Referral points", scope: "org", valueType: "number", defaultValue: 200, isPublic: true, writeRole: "admin", sortOrder: 490 }),
-  define({ key: "storefront.referral_discount", module: "storefront", section: "loyalty", label: "Referral discount", scope: "org", valueType: "number", defaultValue: 100, isPublic: true, writeRole: "admin", affectsTransactions: true, snapshotPolicy: "order", sortOrder: 500 }),
-  define({ key: "storefront.review_min_length", module: "storefront", section: "reviews", label: "Minimum review length", scope: "org", valueType: "number", defaultValue: 10, isPublic: true, writeRole: "admin", sortOrder: 510 }),
-  define({ key: "storefront.states", module: "storefront", section: "checkout", label: "Delivery states", scope: "org", valueType: "json", defaultValue: ["Tamil Nadu", "Andhra Pradesh", "Karnataka", "Kerala", "Maharashtra", "Delhi", "Gujarat", "Rajasthan", "West Bengal", "Other"], isPublic: true, writeRole: "admin", sortOrder: 520 }),
-
-  // Company profile aliases: existing ERP writers still use the legacy keys.
-  define({ key: "company.documents", legacyKey: "company_documents", module: "company", section: "business", label: "Company documents", scope: "org", valueType: "json", defaultValue: [], isPublic: true, writeRole: "admin", sortOrder: 530 }),
-  define({ key: "branding.logo_url", legacyKey: "brand_logo_url", module: "branding", section: "branding", label: "Logo URL", scope: "org", valueType: "string", defaultValue: "", isPublic: true, writeRole: "admin", sortOrder: 540 }),
-  define({ key: "branding.primary", legacyKey: "brand_primary", module: "branding", section: "branding", label: "Primary brand colour", scope: "org", valueType: "string", defaultValue: "#0A2240", isPublic: true, writeRole: "admin", sortOrder: 550 }),
-  define({ key: "branding.accent", legacyKey: "brand_accent", module: "branding", section: "branding", label: "Accent brand colour", scope: "org", valueType: "string", defaultValue: "#C48A3F", isPublic: true, writeRole: "admin", sortOrder: 560 }),
-  define({ key: "company.policy_returns", legacyKey: "policy_returns", module: "company", section: "policies", label: "Returns policy", scope: "org", valueType: "string", defaultValue: "", isPublic: true, writeRole: "admin", sortOrder: 570 }),
-  define({ key: "company.policy_warranty", legacyKey: "policy_warranty", module: "company", section: "policies", label: "Warranty policy", scope: "org", valueType: "string", defaultValue: "", isPublic: true, writeRole: "admin", sortOrder: 580 }),
-  define({ key: "company.policy_privacy", legacyKey: "policy_privacy", module: "company", section: "policies", label: "Privacy policy", scope: "org", valueType: "string", defaultValue: "", isPublic: true, writeRole: "admin", sortOrder: 590 }),
 
   define({ key: "integrations.razorpay_key_id", module: "integrations", section: "integrations", label: "Razorpay key ID", scope: "org", valueType: "secret", defaultValue: "", isSecret: true, writeRole: "owner", requiresApproval: true, sortOrder: 410 }),
   define({ key: "integrations.razorpay_key_secret", module: "integrations", section: "integrations", label: "Razorpay key secret", scope: "org", valueType: "secret", defaultValue: "", isSecret: true, writeRole: "owner", requiresApproval: true, sortOrder: 420 }),

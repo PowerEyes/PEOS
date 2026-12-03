@@ -36,8 +36,7 @@ export async function POST(req: Request) {
       headers: { Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}` }, signal: AbortSignal.timeout(12000), cache: "no-store",
     }).catch(() => null);
     const gatewayPayment = await response?.json().catch(() => null);
-    const expectedCurrency = String(quote.currency ?? "INR").toUpperCase();
-    if (!response?.ok || !gatewayPayment || gatewayPayment.order_id !== razorpay_order_id || gatewayPayment.status !== "captured" || String(gatewayPayment.currency ?? "").toUpperCase() !== expectedCurrency || Number(gatewayPayment.amount) !== Number(q.amount_minor)) return NextResponse.json({ error: "Captured payment does not match the server-calculated checkout total." }, { status: 400 });
+    if (!response?.ok || !gatewayPayment || gatewayPayment.order_id !== razorpay_order_id || gatewayPayment.status !== "captured" || gatewayPayment.currency !== "INR" || Number(gatewayPayment.amount) !== Number(q.amount_minor)) return NextResponse.json({ error: "Captured payment does not match the server-calculated checkout total." }, { status: 400 });
     paymentId = String(razorpay_payment_id); paidAmount = Number(gatewayPayment.amount) / 100;
   } else if (payMethod !== "cash" || razorpay_order_id !== "COD") {
     return NextResponse.json({ error: "Select a valid payment method." }, { status: 400 });

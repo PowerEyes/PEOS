@@ -11,10 +11,9 @@ const cols = process.argv[3] ?? "*";
 const filterArg = process.argv.find((a) => a.startsWith("--filter="));
 const filter = filterArg ? filterArg.slice("--filter=".length) : undefined;
 
-const anon =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxub2Fnbm9id3JwdGJjZGVzaGppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA2MTAyNzQsImV4cCI6MjEwNjE4NjI3NH0._55qZngaaUdWHgv4vVlzqw4IURGiPCjB0CI-_WDcqQU";
-
-const c = createClient("https://lnoagnobwrptbcdeshji.supabase.co", anon, { auth: { persistSession: false } });
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+if (!url || !anon) throw new Error("Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY");
+const c = createClient(url, anon, { auth: { persistSession: false } });
 let q = c.from(table).select(cols);
 if (filter) {
   const i = filter.indexOf("=");

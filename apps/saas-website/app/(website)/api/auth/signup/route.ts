@@ -15,7 +15,10 @@ export async function POST(req: Request) {
   let orgId: string | null = null;
 
   try {
-    const { email, password, business_name } = await req.json();
+    const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+    const { data: allowed } = await admin.rpc("rate_limit_hit", { p_key: `signup:${ip}`, p_limit: 5, p_window_secs: 3600 });
+    if (allowed === false) return NextResponse.json({ error: "Too many sign-ups from this network. Please try again later." }, { status: 429 });
+    const { email, password, business_name, plan_code } = await req.json();
 
     if (!email || !password) {
       return NextResponse.json(
@@ -23,9 +26,9 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    if (password.length < 6) {
+    if (password.length < 8) {
       return NextResponse.json(
-        { error: "Password must be at least 6 characters" },
+        { error: "Password must be at least 8 characters" },
         { status: 400 }
       );
     }
@@ -55,28 +58,13 @@ export async function POST(req: Request) {
     }
     userId = authData.user.id;
 
-    const { data: org, error: orgError } = await admin
-      .from("organizations")
-      .insert({
-        name: business_name || email.split("@")[0],
-        business_email: email,
-        status: "trial",
-        plan: "starter",
-        created_by: userId,
-        trial_ends_at: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-      })
-      .select("id")
-      .single();
-
-    if (orgError || !org) {
-      throw new Error(orgError?.message || "Could not create organisation");
-    }
-    orgId = org.id;
-
-    const { error: memberError } = await admin
-      .from("organization_members")
-      .insert({ org_id: org.id, user_id: userId, role: "owner" });
-    if (memberError) throw new Error(memberError.message);
+    // One server-side provisioning path (org + trial on the billing engine + branch + owner profile).
+    const { data: provisionedOrg, error: orgError } = await admin.rpc("provision_self_serve_org", {
+      p_user: userId, p_name: business_name || email.split("@")[0], p_email: email,
+      p_plan_code: typeof plan_code === "string" && /^[a-z0-9_-]{2,32}$/.test(plan_code) ? plan_code : null,
+    });
+    if (orgError || !provisionedOrg) throw new Error(orgError?.message || "Could not create organisation");
+    orgId = provisionedOrg as string;
 
     // Generate a real Supabase verification link and deliver it through the
     // PowerOS email service. The link contains token_hash + type, which the
@@ -113,14 +101,14 @@ export async function POST(req: Request) {
     }
 
     if (verificationLink) {
-      await sendEmail({
+      try { await sendEmail({
         to: email,
         subject: "Verify your PowerOS account",
         text: `Welcome to PowerOS. Verify your email: ${verificationLink}`,
         html: `<p>Welcome to PowerOS.</p><p><a href="${verificationLink}">Verify your email</a></p>`,
         template: "signup_verification",
         context: { email, verificationLink, businessName: business_name },
-      });
+      }); } catch { /* Supabase Auth already sent its own confirmation email */ }
     }
 
     return NextResponse.json({
@@ -131,11 +119,8 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     // Never leave an orphaned auth user / organisation behind on failure.
-    if (orgId) {
-      await admin.from("organization_members").delete().eq("org_id", orgId);
-      await admin.from("organizations").delete().eq("id", orgId);
-    }
-    if (userId) {
+    // provision_self_serve_org is atomic, so a failure means no organisation exists; only the auth user needs removing.
+    if (userId && !orgId) {
       await admin.from("customers").delete().eq("auth_user_id", userId);
       await admin.from("email_verifications").delete().eq("user_id", userId);
       await admin.auth.admin.deleteUser(userId).catch(() => undefined);

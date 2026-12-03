@@ -187,6 +187,7 @@ function ReceiveModal({ po, onClose }: { po: any; onClose: () => void }) {
   const [qtys, setQtys] = useState<Record<string, string>>(() =>
     Object.fromEntries(lines.map((l) => [l.product_id, String(Math.max(0, (Number(l.qty) || 0) - (Number(l.received_qty) || 0)))])));
   const [note, setNote] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [rcvKey] = useState(() => crypto.randomUUID());
   const total = lines.reduce((a, l) => a + (Number(qtys[l.product_id]) || 0), 0);
 
   async function receive() {
@@ -195,7 +196,7 @@ function ReceiveModal({ po, onClose }: { po: any; onClose: () => void }) {
       .map((l) => ({ product_id: l.product_id, qty: Number(qtys[l.product_id]) || 0 }))
       .filter((r) => r.qty > 0);
     if (!incoming.length) { setBusy(false); return setErr("Enter at least one quantity."); }
-    const r = await receivePO(po.id, incoming, note).catch((e: any) => ({
+    const r = await receivePO(po.id, incoming, note, rcvKey).catch((e: any) => ({
       error: e?.message || "Something went wrong. Please try again.",
     }));
     setBusy(false);

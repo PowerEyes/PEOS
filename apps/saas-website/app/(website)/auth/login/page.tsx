@@ -79,6 +79,7 @@ export default function LoginPage() {
             {error && (
               <div className="text-red-500 text-sm bg-red-50 px-3 py-2 rounded-lg">{error}</div>
             )}
+            <div className="text-right text-sm"><Link href="/auth/forgot-password" className="text-navy-900 hover:underline">Forgot password?</Link></div>
             <button
               type="submit"
               disabled={loading}

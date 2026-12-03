@@ -51,7 +51,6 @@ export async function middleware(request: NextRequest) {
   }
 
   // Protected routes. A client-controlled cookie must never bypass auth.
-  // Demo tenants are created by /api/demo and still require a real session.
   const protectedPaths = ["/my", "/checkout", "/cart"];
   const isProtected = protectedPaths.some((p) => request.nextUrl.pathname.startsWith(p));
   if (isProtected && !user) {

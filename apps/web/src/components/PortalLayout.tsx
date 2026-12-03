@@ -23,6 +23,7 @@ const SECTION_LABEL: Record<string, string> = {
   "/my/reorder": "Reorder",
   "/my/repairs": "Repairs & Service",
   "/my/warranty": "Warranty",
+  "/my/security": "Account & Security",
 };
 
 export function PortalLayout({ children, activePath }: { children: React.ReactNode; activePath: string }) {

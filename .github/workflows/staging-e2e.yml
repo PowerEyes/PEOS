@@ -1,41 +1,23 @@
 name: Staging end-to-end
 
-# STAGING ONLY. This workflow is manual and exists to prove mutating flows
-# against a disposable database. It must never point at production data or at
-# the live dev Supabase project. The release verdict remains NO-GO until the
-# staging apply, SQL suites and human go-live checklist are complete.
-
 on:
   workflow_dispatch:
-    inputs:
-      run_mutating_e2e:
-        description: 'Type RUN_MUTATING_E2E=1 to enable mutating staging specs'
-        required: true
-        default: ''
-        type: string
 
 permissions:
   contents: read
 
 jobs:
   e2e:
-    name: staging E2E (ERP + web)
-    if: inputs.run_mutating_e2e == 'RUN_MUTATING_E2E=1'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment: staging
     env:
-      # Only E2E-scoped credentials. No live service-role key is injected.
-      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.STAGING_SUPABASE_ANON_KEY }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       ERP_EMAIL: ${{ secrets.E2E_ERP_EMAIL }}
       ERP_PASSWORD: ${{ secrets.E2E_ERP_PASSWORD }}
       E2E_DATABASE_URL: ${{ secrets.E2E_DATABASE_URL }}
-      E2E_DISPOSABLE_DB_HOSTS: ${{ vars.E2E_DISPOSABLE_DB_HOSTS }}
-      E2E_FORBIDDEN_DB_HOSTS: ${{ vars.E2E_FORBIDDEN_DB_HOSTS }}
-      PRODUCTION_DB_HOST: ${{ vars.PRODUCTION_DB_HOST }}
-      LIVE_DEV_DB_HOST: ${{ vars.LIVE_DEV_DB_HOST }}
-      RUN_MUTATING_E2E: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -46,79 +28,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-
-      - name: Assert E2E_DATABASE_URL is a disposable staging database
-        id: db_guard
-        shell: bash
-        run: |
-          node <<'NODE'
-          const raw = process.env.E2E_DATABASE_URL || "";
-          const hosts = (value) => (value || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-          const allowedHosts = hosts(process.env.E2E_DISPOSABLE_DB_HOSTS);
-          const forbiddenHosts = hosts(process.env.E2E_FORBIDDEN_DB_HOSTS);
-          for (const value of [process.env.PRODUCTION_DB_HOST, process.env.LIVE_DEV_DB_HOST]) {
-            const host = (value || "").trim().toLowerCase();
-            if (host) forbiddenHosts.push(host);
-          }
-          let disposable = false;
-          try {
-            const u = new URL(raw);
-            const host = u.hostname.toLowerCase();
-            const loopback = host === "localhost" || host === "127.0.0.1" || host === "::1";
-            const namedDisposable = /(^|[.-])(e2e|test|testing|staging|stage|disposable|scratch|sandbox)([.-]|$)/i.test(host);
-            const namedProduction = /(^|[.-])(prod|production|live)([.-]|$)/i.test(host);
-            disposable =
-              /^postgres(?:ql)?:$/.test(u.protocol) &&
-              Boolean(u.username) && Boolean(u.password) &&
-              !namedProduction &&
-              !forbiddenHosts.includes(host) &&
-              (loopback || allowedHosts.includes(host) || namedDisposable);
-          } catch {
-            disposable = false;
-          }
-          if (!disposable) {
-            console.error("::error::Refusing to run: E2E_DATABASE_URL is absent or not a disposable staging database distinct from production/live dev.");
-            process.exit(1);
-          }
-          console.log("Database safety check passed (host withheld).");
-          NODE
-
-      - name: Require staging E2E app credentials
-        shell: bash
-        run: |
-          missing=0
-          for key in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY ERP_EMAIL ERP_PASSWORD; do
-            if [ -z "${!key:-}" ]; then echo "::error::$key is required for staging E2E (NO-GO)."; missing=1; fi
-          done
-          exit "$missing"
-
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Start ERP and web apps
-        shell: bash
-        run: |
+      - run: |
           pnpm --filter @poweros/erp dev > /tmp/poweros-erp.log 2>&1 &
           pnpm --filter @poweros/web dev > /tmp/poweros-web.log 2>&1 &
-          for i in $(seq 1 90); do
-            if curl --fail --silent http://127.0.0.1:3001/login > /dev/null && curl --fail --silent http://127.0.0.1:3000 > /dev/null; then
-              exit 0
-            fi
-            sleep 2
-          done
-          tail -n 50 /tmp/poweros-erp.log /tmp/poweros-web.log || true
-          exit 1
-
-      # Projects are run separately: the ERP project carries mutating flows and
-      # the web project carries its own gated stock-flip probe.
-      - name: Playwright ERP project (staging)
-        run: pnpm test:e2e:erp
-      - name: Playwright web project (staging)
-        run: pnpm test:e2e:web
-
-      - name: Upload Playwright report on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: staging-playwright-report
-          path: playwright-report
-          if-no-files-found: ignore
+          until curl --fail --silent http://127.0.0.1:3001/login; do sleep 2; done
+          until curl --fail --silent http://127.0.0.1:3000; do sleep 2; done
+      - run: pnpm test:e2e

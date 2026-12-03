@@ -8,32 +8,17 @@ const DEFAULT_MESSAGE = "PowerOS is currently undergoing maintenance. Please try
 
 export default async function MaintenancePage() {
   await requirePlatform();
-  const { data: rows } = await supabaseAdmin()
+  const { data } = await supabaseAdmin()
     .from("platform_settings")
-    .select("key,value,updated_at")
-    .in("key", ["maintenance_enabled", "maintenance_message", "maintenance_mode"]);
-  const values = Object.fromEntries((rows ?? []).map((row: any) => [row.key, row]));
-  const legacy = (values.maintenance_mode?.value ?? {}) as { enabled?: boolean; message?: string };
-  const enabledValue = values.maintenance_enabled?.value;
-  const enabled =
-    typeof enabledValue === "boolean"
-      ? enabledValue
-      : enabledValue === "true" || Boolean(legacy.enabled);
-  const messageValue = values.maintenance_message?.value;
-  const message =
-    typeof messageValue === "string"
-      ? messageValue
-      : typeof legacy.message === "string"
-        ? legacy.message
-        : DEFAULT_MESSAGE;
-  const updatedAt =
-    values.maintenance_enabled?.updated_at ?? values.maintenance_message?.updated_at ?? values.maintenance_mode?.updated_at ?? null;
+    .select("value,updated_at")
+    .eq("key", "maintenance_mode")
+    .maybeSingle();
+  const v = (data?.value ?? {}) as { enabled?: boolean; message?: string };
   return (
     <MaintenanceForm
-      enabled={enabled}
-      message={message}
-      updatedAt={updatedAt}
-      persistedKeys={[Boolean(values.maintenance_enabled), Boolean(values.maintenance_message)]}
+      enabled={Boolean(v.enabled)}
+      message={typeof v.message === "string" ? v.message : DEFAULT_MESSAGE}
+      updatedAt={data?.updated_at ?? null}
     />
   );
 }

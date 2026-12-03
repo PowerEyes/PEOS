@@ -16,14 +16,14 @@ export const NAV: NavGroup[] = [
   { key: "crm", label: "Customers & CRM", icon: Users, items: [
     { label: "Customers", href: "/customers", icon: Users }, { label: "CRM automation", href: "/crm", icon: MessageCircle }, { label: "Inbox & alerts", href: "/inbox", icon: Bell, badge: "inbox" }] },
   { key: "clinical", label: "Clinical", icon: Eye, items: [
-    { label: "Appointments", href: "/appointments", icon: Calendar }, { label: "Prescriptions", href: "/prescriptions", icon: FileText },
+    { label: "Daily tasks", href: "/tasks", icon: Calendar }, { label: "Appointments", href: "/appointments", icon: Calendar }, { label: "Prescriptions", href: "/prescriptions", icon: FileText }, { label: "Contact-lens Rx", href: "/contact-lens-rx", icon: FileText }, { label: "Measurements", href: "/measurements", icon: FileText },
     { label: "Consultations", href: "/consultations", icon: FileSearch }, { label: "LPIMS", href: "/lpims", icon: Eye }] },
   { key: "sales", label: "Sales & POS", icon: ShoppingCart, items: [
     { label: "Sales & POS", href: "/sales", icon: ShoppingCart }, { label: "Website orders", href: "/web-orders", icon: Globe, badge: "web-orders" }] },
   { key: "inventory", label: "Inventory", icon: Package, items: [
     { label: "Inventory", href: "/inventory", icon: Package, badge: "inventory" }, { label: "Stock transfers", href: "/transfers", icon: ArrowRightLeft },
     { label: "Transfer approvals", href: "/transfers/approvals", icon: ClipboardCheck, badge: "transfer-approvals" }, { label: "Stock audits", href: "/stock-audits", icon: ClipboardList, badge: "stock-audits" },
-    { label: "Stock adjustments", href: "/stock-adjustments", icon: SlidersHorizontal },
+    { label: "Stock adjustments", href: "/stock-adjustments", icon: SlidersHorizontal }, { label: "Stock ledger", href: "/stock-ledger", icon: SlidersHorizontal }, { label: "Lots & expiry", href: "/stock-lots", icon: Package }, { label: "Lens power stock", href: "/lens-stock", icon: Package }, { label: "Purchase requests", href: "/purchase-requests", icon: FileText }, { label: "Order board", href: "/order-board", icon: ShoppingCart }, { label: "Display slots", href: "/display-slots", icon: Package },
     { label: "Opening stock", href: "/opening-stock", icon: PackagePlus }] },
   { key: "procurement", label: "Procurement", icon: Truck, items: [
     { label: "Purchase orders", href: "/purchases", icon: ClipboardCheck }, { label: "Purchase invoices", href: "/purchase-invoices", icon: ReceiptText }, { label: "Suppliers", href: "/suppliers", icon: Truck }] },
@@ -31,7 +31,7 @@ export const NAV: NavGroup[] = [
     { label: "Workshop", href: "/workshop", icon: Wrench },
 { label: "Repairs", href: "/repairs", icon: Hammer, badge: "repairs" }] },
   { key: "finance", label: "Finance & Accounts", icon: DollarSign, items: [
-    { label: "Overview & cashbook", href: "/finance", icon: DollarSign }, { label: "Sales report", href: "/finance/reports", icon: TrendingUp }, { label: "GSTR-1", href: "/finance/gstr1", icon: FileBarChart },
+    { label: "Overview & cashbook", href: "/finance", icon: DollarSign }, { label: "Cash sessions", href: "/cash-sessions", icon: Wallet }, { label: "Journals & period lock", href: "/finance/journals", icon: FileBarChart }, { label: "Sales report", href: "/finance/reports", icon: TrendingUp }, { label: "GSTR-1", href: "/finance/gstr1", icon: FileBarChart },
     { label: "Accountant export", href: "/accountant-export", icon: FileBarChart }, { label: "Bank reconciliation", href: "/bank-reconciliation", icon: Banknote }] },
   { key: "staff", label: "Staff & Payroll", icon: UserCheck, items: [
     { label: "Staff", href: "/staff", icon: UserCheck }, { label: "Attendance", href: "/staff/attendance", icon: Calendar },
@@ -46,8 +46,8 @@ export const NAV: NavGroup[] = [
     { label: "Website studio", href: "/website", icon: Globe }, { label: "Pages", href: "/website/pages", icon: FileText },
     { label: "Clinical services", href: "/website/clinical", icon: Eye }, { label: "Coupons", href: "/website/coupons", icon: Tag }] },
   { key: "settings", label: "Settings & Security", icon: Settings, items: [
-    { label: "Settings", href: "/settings", icon: Settings }, { label: "Roles & permissions", href: "/settings/roles", icon: Shield }, { label: "Store domains", href: "/settings/domains", icon: Globe },
-    { label: "Integrations", href: "/settings/integrations", icon: Zap }, { label: "Backup", href: "/settings/backup", icon: HardDrive },
+    { label: "Help centre", href: "/help", icon: LifeBuoy }, { label: "Settings", href: "/settings", icon: Settings }, { label: "Roles & permissions", href: "/settings/roles", icon: Shield }, { label: "Store domains", href: "/settings/domains", icon: Globe },
+    { label: "Integrations", href: "/settings/integrations", icon: Zap }, { label: "Backup", href: "/settings/backup", icon: HardDrive }, { label: "Privacy requests", href: "/privacy-requests", icon: Shield }, { label: "AI prescription reader", href: "/settings/ai-ocr", icon: Zap },
     { label: "Company profile", href: "/company", icon: Building2 }, { label: "Audit log", href: "/audit", icon: History }, { label: "Go-live checklist", href: "/setup", icon: ClipboardCheck }] },
   { key: "subscription", label: "Subscription & Billing", icon: CreditCard, items: [
     { label: "Subscription", href: "/subscription", icon: CreditCard }, { label: "Usage", href: "/subscription/usage", icon: Gauge }, { label: "Invoices", href: "/subscription/invoices", icon: ReceiptText }] },

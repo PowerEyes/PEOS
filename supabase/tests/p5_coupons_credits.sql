@@ -1,0 +1,34 @@
+\set ON_ERROR_STOP on
+create temp table _r(n text, ok boolean); grant all on _r to public;
+create or replace function pg_temp.ok(n text, b boolean) returns void language plpgsql as $$ begin insert into _r values (n,b); if not b then raise exception 'FAIL: %', n; end if; end $$;
+create or replace function pg_temp.fails(n text, sql text) returns void language plpgsql as $$ begin begin execute sql; exception when others then insert into _r values (n,true); return; end; raise exception 'FAIL (no error): %', n; end $$;
+insert into organizations (id, name) values ('00000000-0000-0000-0000-0000000000c1','CpnCo');
+insert into billing_plans(code, name, price_minor) values ('cpn_plan','Cpn',100000) on conflict do nothing;
+insert into subscription_invoices (id, org_id, amount_minor, tax_minor, status) values ('00000000-0000-0000-0000-0000000000d1','00000000-0000-0000-0000-0000000000c1',118000,18000,'paid');
+insert into billing_coupons (code, kind, value, max_redemptions) values ('SAVE10','percent',10,1),('FLAT500','amount',50000,null),('ALLFREE','percent',100,null);
+set role service_role;
+select pg_temp.ok('percent coupon', (select discount_minor=10000 and error is null from validate_coupon('00000000-0000-0000-0000-0000000000c1','save10','cpn_plan',100000)));
+select pg_temp.ok('amount coupon', (select discount_minor=50000 from validate_coupon('00000000-0000-0000-0000-0000000000c1','FLAT500','cpn_plan',100000)));
+select pg_temp.ok('100% rejected', (select error is not null from validate_coupon('00000000-0000-0000-0000-0000000000c1','ALLFREE','cpn_plan',100000)));
+select pg_temp.ok('unknown rejected', (select error is not null from validate_coupon('00000000-0000-0000-0000-0000000000c1','NOPE','cpn_plan',100000)));
+reset role;
+insert into billing_coupon_redemptions (coupon_id, org_id, invoice_id, discount_minor) select id,'00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000d1',10000 from billing_coupons where code='SAVE10';
+set role service_role;
+select pg_temp.ok('max redemptions enforced', (select error is not null from validate_coupon('00000000-0000-0000-0000-0000000000c2','SAVE10','cpn_plan',100000)));
+reset role;
+update subscription_invoices set status='void' where id='00000000-0000-0000-0000-0000000000d1';
+set role service_role;
+select pg_temp.ok('void invoice frees the redemption', (select error is null from validate_coupon('00000000-0000-0000-0000-0000000000c2','SAVE10','cpn_plan',100000)));
+reset role;
+update subscription_invoices set status='paid' where id='00000000-0000-0000-0000-0000000000d1';
+-- credit notes
+insert into subscription_credit_notes (org_id, invoice_id, kind, amount_minor, reason) values ('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000d1','refund',100000,'goodwill');
+select pg_temp.fails('cannot exceed invoice total', $$insert into subscription_credit_notes (org_id, invoice_id, kind, amount_minor, reason) values ('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000d1','credit',20000,'x')$$);
+update subscription_credit_notes set status='failed';
+insert into subscription_credit_notes (org_id, invoice_id, kind, amount_minor, reason) values ('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000d1','credit',118000,'full after failed');
+select pg_temp.ok('failed attempts do not count', true);
+select pg_temp.fails('reason required', $$insert into subscription_credit_notes (org_id, invoice_id, kind, amount_minor, reason) values ('00000000-0000-0000-0000-0000000000c1','00000000-0000-0000-0000-0000000000d1','credit',1,' ')$$);
+set role authenticated;
+select pg_temp.fails('tenants cannot read coupons', $$select * from billing_coupons$$);
+reset role;
+select 'p5 ok: ' || count(*) from _r;

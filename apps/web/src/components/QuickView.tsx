@@ -64,7 +64,7 @@ export function QuickView({ productId, onClose }: Props) {
                       : <span className="text-8xl">👓</span>}
                   </AnimatePresence>
                   {d && <span className="absolute left-4 top-4 rounded-full bg-rose-500 px-2.5 py-0.5 text-[11px] font-bold text-white">{d}% OFF</span>}
-                  {product.bestseller && <span className="absolute right-4 top-4 rounded-full bg-gold-500 px-2.5 py-0.5 text-[11px] font-bold text-white">Best Seller</span>}
+                  {product.bestseller && <span className="absolute right-4 top-4 rounded-full bg-gold-600 px-2.5 py-0.5 text-[11px] font-bold text-white">Best Seller</span>}
                   <button onClick={() => setLiked(l => !l)} className="absolute right-4 bottom-4 grid h-9 w-9 place-items-center rounded-full bg-white shadow-md hover:scale-110 transition">
                     <Heart size={16} className={liked ? "fill-rose-500 text-rose-500" : "text-slate-400"}/>
                   </button>
@@ -110,7 +110,7 @@ export function QuickView({ productId, onClose }: Props) {
                   <div className="space-y-3">
                     {product.power_eligible
                       ? <button onClick={() => setConfiguratorOpen(true)}
-                          className="w-full rounded-xl bg-gold-500 py-4 text-sm font-bold text-white hover:bg-gold-600 transition">
+                          className="w-full rounded-xl bg-gold-600 py-4 text-sm font-bold text-white hover:bg-gold-700 transition">
                           Choose Lenses →
                         </button>
                       : <button onClick={() => {

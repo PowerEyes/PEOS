@@ -171,7 +171,7 @@ function CashbookTab() {
     </div>);
 }
 
-export function FinanceView({ settings, salesMonth, salesToday, outstanding, expenses, purchasesMonth, branches, days30, creditNotes, gstPeriods, cashbookMonth }: any) {
+export function FinanceView({ pipeline, settings, salesMonth, salesToday, outstanding, expenses, purchasesMonth, branches, days30, creditNotes, gstPeriods, cashbookMonth }: any) {
   const scope = useScope();
   const router = useRouter(); const toast = useToast(); const sp = useSearchParams();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Dashboard");
@@ -282,6 +282,11 @@ export function FinanceView({ settings, salesMonth, salesToday, outstanding, exp
           ["Outstanding", `₹${Math.round(totalOutstanding).toLocaleString("en-IN")}`, `${outstanding.length} unpaid orders`]].map(([l,v,s]) =>
           <div key={l} className="card p-5"><p className="text-sm text-slate-500">{l}</p><p className="text-3xl font-bold mt-1">{v}</p><p className="text-xs text-slate-500 mt-1">{s}</p></div>)}
       </div>
+      {pipeline && <div className="card p-5"><h3 className="mb-3 font-semibold">Order pipeline <span className="text-xs font-normal text-slate-500">— open orders by where they are stuck</span></h3>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {([["Ready, balance unpaid", pipeline.readyUnpaid, "text-amber-700", "Cannot be handed over until paid"], ["Ready, fully paid", pipeline.readyPaid, "text-emerald-700", "Waiting for the customer to collect"], ["Waiting for lenses", pipeline.awaitingLens, "text-slate-800", "Stock or supplier delay"], ["In workshop / QC", pipeline.inProduction, "text-slate-800", "Being made"], ["Part paid", pipeline.partPaid, "text-slate-800", "Balance still to collect"]] as const).map(([l, x, c, h]) =>
+            <div key={l} className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{l}</p><p className={`text-2xl font-bold ${c}`}>{x.n}</p><p className="text-xs text-slate-500">{x.due > 0 ? `₹${Math.round(x.due).toLocaleString("en-IN")} to collect` : h}</p></div>)}
+        </div></div>}
       <div className="card p-5">
         <div className="flex items-center justify-between gap-3">
           <p className="font-semibold">Collected this month</p>

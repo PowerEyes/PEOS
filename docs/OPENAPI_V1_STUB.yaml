@@ -1,0 +1,1041 @@
+# PowerOS /v1 API design contract stub — NOT IMPLEMENTATION PROOF
+# Status: PENDING / NOT VERIFIED
+# Source: PRD §14.3 Suggested versioned API surface.
+# Every path, schema, security scheme and event below is a design placeholder.
+# No endpoint is asserted as implemented, deployed, tested, signed off or safe for production use.
+
+openapi: 3.0.3
+info:
+  title: PowerOS v1 API (design contract stub)
+  version: 0.0.0-design-contract
+  description: |
+    Design contract only. It lists the API families from PRD §14.3 and reserves
+    placeholders for tenant context, authorization, idempotency, response shapes
+    and webhook events. Resolve D01-D11, security review and specialist acceptance
+    before turning this into an implementation contract. Not evidence of code,
+    tests, RLS enforcement, tenant isolation or release readiness.
+  contact:
+    name: PENDING
+    email: PENDING
+x-document-status: PENDING / NOT VERIFIED
+x-source: docs/PowerOS_Master_PRD_v1.0_2026-11-16.md §14.3
+x-approval: PENDING / NOT SIGNED
+x-prohibited-assumption: >-
+  Client-supplied organization_id is never an authorization source. Tenant,
+  branch, role, patient scope and resource ownership are derived from verified
+  server context on every authenticated operation (§14.1, §14.3).
+
+servers:
+  - url: https://PENDING.example.invalid/v1
+    description: Staging / design placeholder — PENDING verification
+
+tags:
+  - name: platform
+    description: Tenant signup, trial, plans, usage, domains, subscription status (§14.3)
+  - name: auth
+    description: Invitation, staff approval, session/device, customer verification/link (§14.3)
+  - name: customers
+    description: Customer 360, Vision ID, merge review, family delegation (§14.3)
+  - name: appointments
+    description: Slot search, book, cancel, reschedule, check-in (§14.3)
+  - name: exams
+    description: Exam draft, finalize, patient link, follow-up (§14.3)
+  - name: prescriptions
+    description: Capture, OCR draft, verify, compare, verified PDF (§14.3)
+  - name: products
+    description: Public browse, private variants, compatibility and pricing (§14.3)
+  - name: inventory
+    description: Counts, movements, transfers, display placements (§14.3)
+  - name: quotes
+    description: Create, approve discount, convert (§14.3)
+  - name: orders
+    description: Create, reserve, status, fulfillment, return/remake (§14.3)
+  - name: payments
+    description: Create intent, allocate, reconcile, refund (§14.3)
+  - name: lab
+    description: Jobs, dispatch, QC (§14.3)
+  - name: repairs
+    description: Repair jobs, proof photos, service (§14.3)
+  - name: finance
+    description: Invoices, credits, journals, reports, payroll (§14.3)
+  - name: cms
+    description: Draft, preview, publish, theme, SEO (§14.3)
+  - name: account
+    description: Own prescriptions, family, orders, bookings, payments (§14.3)
+  - name: communications
+    description: Preview, queue, preferences, history (§14.3)
+  - name: webhooks
+    description: Signed retail-payment and SaaS-billing provider events (§14.3)
+
+security: []
+
+paths:
+  /platform/tenants:
+    post:
+      tags: [platform]
+      summary: PLACEHOLDER — tenant signup / trial
+      operationId: createTenantPlaceholder
+      x-requirement-ids: [PLAT-001, PLAT-011, PLAT-012]
+      x-implementation-status: PENDING / NOT VERIFIED
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+  /platform/subscriptions:
+    get:
+      tags: [platform]
+      summary: PLACEHOLDER — subscription status / entitlement lookup
+      operationId: getSubscriptionsPlaceholder
+      x-requirement-ids: [PLAT-014, PLAT-015]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - platformSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /auth/invitations:
+    post:
+      tags: [auth]
+      summary: PLACEHOLDER — staff invitation
+      operationId: createInvitationPlaceholder
+      x-requirement-ids: [AUTH-003, AUTH-004]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '202':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+  /auth/staff-approvals/{approvalId}:
+    post:
+      tags: [auth]
+      summary: PLACEHOLDER — approve or reject pending staff
+      operationId: decideStaffApprovalPlaceholder
+      x-requirement-ids: [AUTH-003, AUTH-005, AUTH-010]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - name: approvalId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING — identifier format
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+  /auth/customer-link:
+    post:
+      tags: [auth]
+      summary: PLACEHOLDER — proof-based Vision ID link
+      operationId: linkCustomerPlaceholder
+      x-requirement-ids: [AUTH-008, AUTH-009, PORT-003]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - customerSession: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '202':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /customers:
+    post:
+      tags: [customers]
+      summary: PLACEHOLDER — create customer / Vision ID
+      operationId: createCustomerPlaceholder
+      x-requirement-ids: [CRM-001, CRM-002, PLAT-002]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+  /customers/{customerId}/360:
+    get:
+      tags: [customers]
+      summary: PLACEHOLDER — Customer 360 (purpose-limited)
+      operationId: getCustomer360Placeholder
+      x-requirement-ids: [CRM-003, NFR-007]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING — identifier format
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+  /customers/{customerId}/family-delegations:
+    post:
+      tags: [customers]
+      summary: PLACEHOLDER — revocable family delegation
+      operationId: createDelegationPlaceholder
+      x-requirement-ids: [AUTH-008, CRM-008]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+        - customerSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /appointments/slots:
+    get:
+      tags: [appointments]
+      summary: PLACEHOLDER — published availability
+      operationId: searchSlotsPlaceholder
+      x-requirement-ids: [CLN-001, CLN-002]
+      x-implementation-status: PENDING / NOT VERIFIED
+      parameters:
+        - name: branchId
+          in: query
+          required: false
+          schema:
+            type: string
+            description: PENDING
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /appointments:
+    post:
+      tags: [appointments]
+      summary: PLACEHOLDER — atomic slot reservation
+      operationId: bookAppointmentPlaceholder
+      x-requirement-ids: [CLN-002, NFR-004]
+      x-implementation-status: PENDING / NOT VERIFIED
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /exams:
+    post:
+      tags: [exams]
+      summary: PLACEHOLDER — exam draft / finalize
+      operationId: saveExamPlaceholder
+      x-requirement-ids: [CLN-004, CLN-005]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /prescriptions:
+    post:
+      tags: [prescriptions]
+      summary: PLACEHOLDER — capture / OCR draft only
+      operationId: capturePrescriptionPlaceholder
+      x-requirement-ids: [CLN-008, CLN-017]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '422':
+          $ref: '#/components/responses/ErrorResponse'
+  /prescriptions/{prescriptionId}/verify:
+    post:
+      tags: [prescriptions]
+      summary: PLACEHOLDER — clinician-only immutable verification
+      operationId: verifyPrescriptionPlaceholder
+      x-requirement-ids: [CLN-016, CLN-018, CLN-019]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - name: prescriptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+  /prescriptions/{prescriptionId}/pdf:
+    get:
+      tags: [prescriptions]
+      summary: PLACEHOLDER — short-lived signed URL after object authorization
+      operationId: getPrescriptionPdfPlaceholder
+      x-requirement-ids: [SEC-004, DOC-14, DOC-17]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+        - customerSession: []
+      parameters:
+        - name: prescriptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /products:
+    get:
+      tags: [products]
+      summary: PLACEHOLDER — published public subset only
+      operationId: browseProductsPlaceholder
+      x-requirement-ids: [CAT-005, CAT-006, WEB-003, WEB-017]
+      x-implementation-status: PENDING / NOT VERIFIED
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /products/{variantId}/pricing:
+    get:
+      tags: [products]
+      summary: PLACEHOLDER — private variant pricing / compatibility
+      operationId: getVariantPricingPlaceholder
+      x-requirement-ids: [CAT-008, CAT-010, CAT-012]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /inventory/balances:
+    get:
+      tags: [inventory]
+      summary: PLACEHOLDER — on-hand / reserved / available by branch
+      operationId: getBalancesPlaceholder
+      x-requirement-ids: [INV-001, INV-009]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /inventory/movements:
+    post:
+      tags: [inventory]
+      summary: PLACEHOLDER — ledger movement with source document
+      operationId: postMovementPlaceholder
+      x-requirement-ids: [INV-002, INV-003]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /inventory/transfers:
+    post:
+      tags: [inventory]
+      summary: PLACEHOLDER — balanced source/destination transfer
+      operationId: createTransferPlaceholder
+      x-requirement-ids: [INV-004, INV-008]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '202':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /inventory/display-placements:
+    post:
+      tags: [inventory]
+      summary: PLACEHOLDER — one physical unit, one slot
+      operationId: placeDisplayUnitPlaceholder
+      x-requirement-ids: [DISP-003, DISP-004, DISP-005]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+
+  /quotes:
+    post:
+      tags: [quotes]
+      summary: PLACEHOLDER — quote with price snapshot
+      operationId: createQuotePlaceholder
+      x-requirement-ids: [SALE-005, ORDER-014]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /quotes/{quoteId}/convert:
+    post:
+      tags: [quotes]
+      summary: PLACEHOLDER — one-time conversion, approval limit checked
+      operationId: convertQuotePlaceholder
+      x-requirement-ids: [SALE-005, SALE-006, NFR-004]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: quoteId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /orders:
+    post:
+      tags: [orders]
+      summary: PLACEHOLDER — idempotent create + reservation
+      operationId: createOrderPlaceholder
+      x-requirement-ids: [ORDER-001, ORDER-002, ORDER-014, SALE-010]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+        - customerSession: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+  /orders/{orderId}/fulfillment:
+    post:
+      tags: [orders]
+      summary: PLACEHOLDER — server-side QC / payment / sign-off release gate
+      operationId: advanceFulfillmentPlaceholder
+      x-requirement-ids: [ORDER-006, LAB-009, ORDER-007]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /payments/intents:
+    post:
+      tags: [payments]
+      summary: PLACEHOLDER — create intent (retail ledger only)
+      operationId: createPaymentIntentPlaceholder
+      x-requirement-ids: [SALE-007, PLAT-017]
+      x-implementation-status: PENDING / NOT VERIFIED
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /payments/allocations:
+    post:
+      tags: [payments]
+      summary: PLACEHOLDER — deduplicated allocation from signed event
+      operationId: allocatePaymentPlaceholder
+      x-requirement-ids: [SALE-010, ORDER-013, NFR-004]
+      x-implementation-status: PENDING / NOT VERIFIED
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /payments/refunds:
+    post:
+      tags: [payments]
+      summary: PLACEHOLDER — authorized refund / credit note workflow
+      operationId: createRefundPlaceholder
+      x-requirement-ids: [FIN-012, ORDER-007, ORDER-008]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '202':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /lab/jobs:
+    post:
+      tags: [lab]
+      summary: PLACEHOLDER — job from approved Rx snapshot
+      operationId: createLabJobPlaceholder
+      x-requirement-ids: [LAB-001, LAB-002, CLN-019]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /lab/jobs/{jobId}/qc:
+    post:
+      tags: [lab]
+      summary: PLACEHOLDER — QC pass/fail with mandatory reason on failure
+      operationId: recordQcPlaceholder
+      x-requirement-ids: [LAB-005, LAB-006, LAB-007]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+
+  /repairs:
+    post:
+      tags: [repairs]
+      summary: PLACEHOLDER — intake with photos and estimate
+      operationId: createRepairPlaceholder
+      x-requirement-ids: [REPAIR-001, REPAIR-002, PORT-005]
+      x-implementation-status: PENDING / NOT VERIFIED
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /repairs/{repairId}/proof:
+    post:
+      tags: [repairs]
+      summary: PLACEHOLDER — mandatory proof-of-fix before completion
+      operationId: addRepairProofPlaceholder
+      x-requirement-ids: [REPAIR-004, REPAIR-009]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - name: repairId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+
+  /finance/invoices:
+    get:
+      tags: [finance]
+      summary: PLACEHOLDER — permissioned invoice list
+      operationId: listInvoicesPlaceholder
+      x-requirement-ids: [FIN-003, FIN-004, FIN-014]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+  /finance/credit-notes:
+    post:
+      tags: [finance]
+      summary: PLACEHOLDER — reference original invoice, approved tax version
+      operationId: createCreditNotePlaceholder
+      x-requirement-ids: [FIN-002, FIN-003, FIN-015]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /finance/journals:
+    post:
+      tags: [finance]
+      summary: PLACEHOLDER — balanced double-entry posting
+      operationId: postJournalPlaceholder
+      x-requirement-ids: [FIN-007, FIN-008]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /finance/payroll:
+    post:
+      tags: [finance]
+      summary: PLACEHOLDER — approved payroll period / private payslips
+      operationId: runPayrollPlaceholder
+      x-requirement-ids: [PEOPLE-006, PEOPLE-008, FIN-015]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '202':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /cms/pages:
+    post:
+      tags: [cms]
+      summary: PLACEHOLDER — draft page/version
+      operationId: createCmsPagePlaceholder
+      x-requirement-ids: [CMS-01, CMS-21]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /cms/pages/{pageId}/publish:
+    post:
+      tags: [cms]
+      summary: PLACEHOLDER — validate then publish to tenant domain
+      operationId: publishCmsPagePlaceholder
+      x-requirement-ids: [CMS-18, PLAT-004, WEB-017]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - name: pageId
+          in: path
+          required: true
+          schema:
+            type: string
+            description: PENDING
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /cms/theme:
+    patch:
+      tags: [cms]
+      summary: PLACEHOLDER — tenant theme settings
+      operationId: updateThemePlaceholder
+      x-requirement-ids: [PLAT-009, CMS-17]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+
+  /account/me:
+    get:
+      tags: [account]
+      summary: PLACEHOLDER — own customer context only
+      operationId: getAccountMePlaceholder
+      x-requirement-ids: [PORT-001, PORT-002]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /account/prescriptions:
+    get:
+      tags: [account]
+      summary: PLACEHOLDER — own/delegated private Rx list
+      operationId: listAccountPrescriptionsPlaceholder
+      x-requirement-ids: [PORT-004, PORT-005, SEC-004]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /account/orders:
+    get:
+      tags: [account]
+      summary: PLACEHOLDER — online and in-store orders for verified identity
+      operationId: listAccountOrdersPlaceholder
+      x-requirement-ids: [PORT-005, PORT-008]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /account/bookings:
+    get:
+      tags: [account]
+      summary: PLACEHOLDER — own bookings
+      operationId: listAccountBookingsPlaceholder
+      x-requirement-ids: [PORT-005, CLN-003]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /account/family:
+    get:
+      tags: [account]
+      summary: PLACEHOLDER — only actively delegated subjects
+      operationId: listAccountFamilyPlaceholder
+      x-requirement-ids: [AUTH-008, PORT-004]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+  /account/payments:
+    get:
+      tags: [account]
+      summary: PLACEHOLDER — own payment history / receipts
+      operationId: listAccountPaymentsPlaceholder
+      x-requirement-ids: [PORT-005, PLAT-017]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - customerSession: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+
+  /communications/templates:
+    post:
+      tags: [communications]
+      summary: PLACEHOLDER — approved template / preview
+      operationId: createTemplatePlaceholder
+      x-requirement-ids: [COMMS-001, COMMS-004, COMMS-008]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '201':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /communications/events:
+    post:
+      tags: [communications]
+      summary: PLACEHOLDER — consented, deduplicated queue event
+      operationId: queueCommunicationPlaceholder
+      x-requirement-ids: [COMMS-002, COMMS-005, COMMS-007]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - tenantSession: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '202':
+          $ref: '#/components/responses/PlaceholderAccepted'
+  /communications/preferences:
+    patch:
+      tags: [communications]
+      summary: PLACEHOLDER — channel/purpose opt-in and suppression
+      operationId: updatePreferencesPlaceholder
+      x-requirement-ids: [COMMS-002, CRM-011]
+      x-implementation-status: PENDING / NOT VERIFIED
+      security:
+        - customerSession: []
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderCommand'
+      responses:
+        '200':
+          $ref: '#/components/responses/PlaceholderResponse'
+
+  /webhooks/retail-payments:
+    post:
+      tags: [webhooks]
+      summary: PLACEHOLDER — retail payment provider events
+      operationId: handleRetailWebhookPlaceholder
+      x-requirement-ids: [SALE-010, PLAT-017, NFR-017, SEC-T04]
+      x-implementation-status: PENDING / NOT VERIFIED
+      parameters:
+        - $ref: '#/components/parameters/WebhookSignature'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderWebhook'
+      responses:
+        '202':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+      x-webhook-events:
+        - PENDING — payment.authorized
+        - PENDING — payment.captured / settlement
+        - PENDING — payment.failed
+        - PENDING — refund.processed / refund.failed
+        - PENDING — event ordering / replay / amount-currency checks
+  /webhooks/saas-billing:
+    post:
+      tags: [webhooks]
+      summary: PLACEHOLDER — separate SaaS subscription billing events
+      operationId: handleBillingWebhookPlaceholder
+      x-requirement-ids: [PLAT-015, PLAT-017, NFR-017]
+      x-implementation-status: PENDING / NOT VERIFIED
+      parameters:
+        - $ref: '#/components/parameters/WebhookSignature'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/PlaceholderWebhook'
+      responses:
+        '202':
+          $ref: '#/components/responses/PlaceholderAccepted'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+      x-webhook-events:
+        - PENDING — subscription.created / trialing
+        - PENDING — subscription.renewed
+        - PENDING — payment.succeeded
+        - PENDING — payment.failed / dunning
+        - PENDING — subscription.canceled / suspended / resumed
+
+components:
+  securitySchemes:
+    tenantSession:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        PENDING — tenant staff session. Must recheck active org, branch,
+        permission and resource ownership on every request (AUTH-005).
+    customerSession:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        PENDING — storefront customer/guardian session, tenant-origin bound;
+        no staff trust and no patient record beyond verified delegation.
+    platformSession:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: PENDING — SaaS Super Admin; no routine clinical/financial access.
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: >-
+        PENDING — placeholder only. Verify raw-body signature, timestamp and
+        replay window; never trust unauthenticated JSON.
+    serviceRoleServerOnly:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        PLAT-010 — server-only concept. Never expose to browsers, bundles,
+        logs or ordinary user requests. Not used by any path above.
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        PENDING — stable client/server key for retry-safe commands. Storage,
+        TTL, scope and conflict response require security/engineering approval.
+      schema:
+        type: string
+        description: PENDING
+    WebhookSignature:
+      name: X-Webhook-Signature
+      in: header
+      required: true
+      description: PENDING — raw-body signature placeholder for signed provider events.
+      schema:
+        type: string
+        description: PENDING
+
+  requestBodies:
+    PlaceholderCommand:
+      required: true
+      description: >-
+        PENDING — per-operation schema. Must not accept client-supplied
+        organization_id as authority; verified server context applies.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PlaceholderCommand'
+    PlaceholderWebhook:
+      required: true
+      description: PENDING — provider raw-body envelope; signature verified first.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PlaceholderWebhook'
+
+  responses:
+    PlaceholderResponse:
+      description: PENDING — operation-specific response schema.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PlaceholderResponse'
+    PlaceholderAccepted:
+      description: PENDING — accepted/created; durable side effect and idempotency semantics TBD.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PlaceholderResponse'
+    ErrorResponse:
+      description: PENDING — 400/401/403/404/409/422 schema with no sensitive detail.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    PlaceholderCommand:
+      type: object
+      description: PENDING — replace with reviewed operation-specific schema.
+      additionalProperties: true
+      properties:
+        requestId:
+          type: string
+          description: PENDING — correlation id placeholder
+        note:
+          type: string
+          description: PENDING — no PII in this field unless approved
+    PlaceholderResponse:
+      type: object
+      description: PENDING — replace with reviewed operation-specific schema and examples.
+      additionalProperties: true
+      properties:
+        requestId:
+          type: string
+          description: PENDING
+        status:
+          type: string
+          description: PENDING — authoritative state name per §14.4
+        data:
+          type: object
+          description: PENDING — purpose-limited projection, no private file contents
+    PlaceholderWebhook:
+      type: object
+      description: PENDING — provider-specific raw envelope; event allowlist and dedup TBD.
+      additionalProperties: true
+      properties:
+        eventId:
+          type: string
+          description: PENDING — unique provider event id
+        eventType:
+          type: string
+          description: PENDING — allowlisted event name
+        occurredAt:
+          type: string
+          format: date-time
+          description: PENDING
+    Error:
+      type: object
+      description: PENDING — safe error contract; no Rx/PII/secret material.
+      properties:
+        code:
+          type: string
+          description: PENDING
+        message:
+          type: string
+          description: PENDING
+        requestId:
+          type: string
+          description: PENDING

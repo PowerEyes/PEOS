@@ -4,36 +4,20 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-const PLANS = [
-  {
-    id: "starter",
-    name: "Starter",
-    price: "₹999",
-    period: "/month",
-    description: "Perfect for single-store optical shops",
-    features: ["1 branch", "Up to 500 customers", "POS & Sales", "Basic inventory", "Prescriptions", "Basic reports"],
-    priceYearly: "₹9,990",
-  },
-  {
-    id: "growth",
-    name: "Growth",
-    price: "₹2,499",
-    period: "/month",
-    description: "For growing multi-branch stores",
-    features: ["Up to 3 branches", "Unlimited customers", "POS & Sales", "Multi-branch inventory", "Lab & Workshop", "QC & Delivery", "Advanced reports", "GST invoicing"],
-    priceYearly: "₹24,990",
-    isPopular: true,
-  },
-  {
-    id: "enterprise",
-    name: "Enterprise",
-    price: "₹7,499",
-    period: "/month",
-    description: "For large optical chains",
-    features: ["Unlimited branches", "Unlimited customers", "Everything in Growth", "White-label website", "API access", "Priority support"],
-    priceYearly: "₹74,990",
-  },
-] as const;
+type Plan = {
+  code: string;
+  name: string;
+  price_minor: number | string | null;
+  currency: string;
+  interval: "month" | "year";
+  trial_days: number;
+  max_branches: number | null;
+  max_employees: number | null;
+  max_customers: number | null;
+  storage_mb: number | null;
+  features: Record<string, boolean | string>;
+  plan_group: string;
+};
 
 function loadRazorpay(): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -47,24 +31,65 @@ function loadRazorpay(): Promise<void> {
   });
 }
 
-export default function SubscribeForm({ initialPlan = "starter" }: { initialPlan?: string }) {
+const money = (minor: number | string | null, currency: string) =>
+  minor == null
+    ? "Custom"
+    : new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: currency || "INR",
+        maximumFractionDigits: 0,
+      }).format(Number(minor) / 100);
+
+const limit = (value: number | null, label: string) =>
+  value == null ? `Unlimited ${label}` : `${Number(value).toLocaleString("en-IN")} ${label}`;
+
+const featureLabel = (key: string) =>
+  key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+export default function SubscribeForm({
+  plans,
+  changeMode = false,
+}: {
+  plans: Plan[];
+  changeMode?: boolean;
+}) {
   const router = useRouter();
-  const [selectedPlan, setSelectedPlan] = useState<string>(initialPlan);
-  const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
+  const [interval, setInterval] = useState<"month" | "year">("month");
+  const [coupon, setCoupon] = useState("");
+  const [selectedCode, setSelectedCode] = useState<string>(() => {
+    const first = plans.find((p) => p.interval === "month" && p.plan_group === "starter");
+    return first?.code || plans.find((p) => p.interval === "month")?.code || "";
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const visible = plans.filter((p) => p.interval === interval);
+  const selected = visible.find((p) => p.code === selectedCode) || visible[0];
+
   async function subscribe() {
+    if (!selected) return;
     setLoading(true);
     setError("");
     try {
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan_id: selectedPlan, period }),
+        body: JSON.stringify({
+          plan_code: selected.code,
+          interval: selected.interval,
+          mode: changeMode ? "plan_change" : "purchase",
+          coupon_code: coupon,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not start checkout");
+
+      if (data.zero_amount) {
+        setLoading(false);
+        router.push("/billing?paid=1");
+        router.refresh();
+        return;
+      }
 
       await loadRazorpay();
       const razorpay = new (window as any).Razorpay({
@@ -74,13 +99,19 @@ export default function SubscribeForm({ initialPlan = "starter" }: { initialPlan
         name: "PowerOS",
         description: `${data.plan.name} plan`,
         order_id: data.order.id,
-        theme: { color: "#b8860b" },
+        ...(data.checkout?.customerId
+          ? {
+              customer_id: data.checkout.customerId,
+              recurring: data.checkout.recurring || "preferred",
+            }
+          : {}),
+        theme: { color: "#F26A21" },
         handler: async (payment: any) => {
           const confirm = await fetch("/api/subscribe/confirm", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              subscription_id: data.subscription.id,
+              invoice_id: data.invoice.id,
               razorpay_order_id: payment.razorpay_order_id,
               razorpay_payment_id: payment.razorpay_payment_id,
               razorpay_signature: payment.razorpay_signature,
@@ -89,9 +120,10 @@ export default function SubscribeForm({ initialPlan = "starter" }: { initialPlan
           const result = await confirm.json();
           if (!confirm.ok) {
             setError(result.error || "Payment verification failed");
+            setLoading(false);
             return;
           }
-          router.push("/dashboard?subscribed=1");
+          router.push("/billing?paid=1");
           router.refresh();
         },
       });
@@ -104,86 +136,133 @@ export default function SubscribeForm({ initialPlan = "starter" }: { initialPlan
   }
 
   return (
-    <div className="min-h-screen bg-navy-900 text-white py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="text-center mb-12">
-          <h1 className="text-3xl font-bold text-white mb-2">Simple, Transparent Pricing</h1>
-          <p className="text-navy-200">Choose the plan that fits your optical store</p>
-          <div className="mt-4 inline-flex rounded-lg border border-navy-700 overflow-hidden">
-            {(["monthly", "yearly"] as const).map((p) => (
+    <div className="min-h-screen bg-navy-900 text-white py-10 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-10 text-center">
+          <h1 className="text-3xl font-bold">Choose the plan that fits your store</h1>
+          <p className="mt-2 text-sm text-navy-200">Upgrade, downgrade or cancel anytime.</p>
+          {changeMode && (
+            <p className="mx-auto mt-3 max-w-2xl rounded-lg border border-brand-500/40 bg-navy-800 px-4 py-2 text-sm text-brand-200">
+              Plan change: unused time on your current plan is credited automatically before payment.
+            </p>
+          )}
+          <div className="mt-5 inline-flex overflow-hidden rounded-lg border border-navy-700">
+            {(["month", "year"] as const).map((value) => (
               <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`px-4 py-2 text-sm capitalize ${
-                  period === p ? "bg-gold-500 text-white" : "bg-navy-800 text-navy-200"
+                key={value}
+                onClick={() => {
+                  setInterval(value);
+                  const replacement = value === "year" ? "_yearly" : "";
+                  setSelectedCode((current) =>
+                    current.replace(/_yearly$/, "") + replacement
+                  );
+                }}
+                className={`px-5 py-2 text-sm font-medium ${
+                  interval === value
+                    ? "bg-brand-500 text-white"
+                    : "bg-navy-800 text-navy-200"
                 }`}
               >
-                {p}
+                {value === "month" ? "Monthly" : "Yearly · save 2 months"}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6">
-          {PLANS.map((plan) => {
-            const isSelected = selectedPlan === plan.id;
-            return (
-              <div
-                key={plan.id}
-                className={`relative p-6 rounded-xl border ${
-                  isSelected ? "border-gold-500 bg-navy-800" : "border-navy-700 bg-white text-slate-900"
-                } transition-colors`}
-              >
-                {"isPopular" in plan && plan.isPopular && (
-                  <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-gold-500 text-white text-xs font-bold px-3 py-1 rounded-full">
-                    Most Popular
-                  </div>
-                )}
-                <h3 className="text-lg font-bold">{plan.name}</h3>
-                <p className="text-sm text-navy-400 mb-4">{plan.description}</p>
-                <div className="flex items-baseline gap-2 mb-6">
-                  <span className="text-3xl font-bold">
-                    {period === "yearly" ? plan.priceYearly : plan.price}
-                  </span>
-                  <span className="text-sm">{period === "yearly" ? "/year" : "/month"}</span>
-                </div>
-                <ul className="space-y-3 mb-6 text-sm">
-                  {plan.features.map((f, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span className="text-emerald-500">✓</span>
-                      {f}
-                    </li>
-                  ))}
-                </ul>
+        {visible.length === 0 ? (
+          <p className="text-center text-navy-200">No plans are available yet. Please contact sales.</p>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-3">
+            {visible.map((plan) => {
+              const isSelected = selected?.code === plan.code;
+              return (
                 <button
-                  onClick={() => setSelectedPlan(plan.id)}
-                  className={`w-full py-3 rounded-lg font-semibold transition-colors ${
+                  type="button"
+                  key={plan.code}
+                  onClick={() => setSelectedCode(plan.code)}
+                  className={`rounded-2xl border p-6 text-left transition ${
                     isSelected
-                      ? "bg-gold-500 hover:bg-gold-600 text-white"
-                      : "bg-navy-800 hover:bg-navy-700 text-white border border-navy-600"
+                      ? "border-brand-500 bg-navy-800"
+                      : "border-navy-700 bg-white text-slate-900"
                   }`}
                 >
-                  {isSelected ? "Selected" : "Select Plan"}
+                  <h2 className="text-xl font-bold">{plan.name}</h2>
+                  <p className="mt-3 text-3xl font-bold">
+                    {money(plan.price_minor, plan.currency)}
+                    <span className="text-sm font-normal text-slate-500">
+                      /{plan.interval === "year" ? "year" : "month"}
+                    </span>
+                  </p>
+                  {plan.trial_days > 0 && (
+                    <p className="mt-1 text-sm text-slate-500">{plan.trial_days}-day free trial</p>
+                  )}
+                  <ul className="mt-5 space-y-2 text-sm">
+                    <li>{limit(plan.max_branches, "branches")}</li>
+                    <li>{limit(plan.max_employees, "staff")}</li>
+                    <li>{limit(plan.max_customers, "customers")}</li>
+                    {plan.storage_mb != null && (
+                      <li>{(Number(plan.storage_mb) / 1000).toFixed(1)} GB storage</li>
+                    )}
+                    {Object.entries(plan.features || {})
+                      .filter(([, value]) => value)
+                      .map(([key, value]) => (
+                        <li key={key}>
+                          {featureLabel(key)}
+                          {typeof value === "string" ? ` (${value})` : ""}
+                        </li>
+                      ))}
+                  </ul>
+                  <span
+                    className={`mt-6 block rounded-lg px-4 py-2 text-center text-sm font-semibold ${
+                      isSelected
+                        ? "bg-brand-500 text-white"
+                        : "border border-navy-700 text-navy-900"
+                    }`}
+                  >
+                    {isSelected ? "Selected" : "Select plan"}
+                  </span>
                 </button>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mx-auto mt-8 max-w-md">
+          <label htmlFor="coupon" className="mb-2 block text-sm text-navy-200">
+            Coupon code <span className="text-navy-400">(optional)</span>
+          </label>
+          <input
+            id="coupon"
+            value={coupon}
+            onChange={(event) => setCoupon(event.target.value.toUpperCase())}
+            placeholder="e.g. WELCOME10"
+            autoComplete="off"
+            className="w-full rounded-lg border border-navy-700 bg-navy-800 px-4 py-2 text-sm text-white outline-none focus:border-brand-500"
+          />
         </div>
 
         {error && <p className="mt-6 text-center text-sm text-red-300">{error}</p>}
 
-        <div className="mt-12 text-center">
-          <p className="text-navy-400 text-sm mb-6">All prices include GST. Cancel anytime.</p>
+        <div className="mt-10 text-center">
+          <p className="mb-4 text-sm text-navy-200">
+            All prices include GST. A GST tax invoice is issued after payment.
+            <br />
+            Save a payment method at checkout to enable automatic renewals. Card
+            details are handled only by Razorpay; PowerOS stores just the token
+            identifier and the last four digits.
+          </p>
           <button
             onClick={subscribe}
-            disabled={loading}
-            className="px-8 py-3 bg-gold-500 text-white hover:bg-gold-600 font-semibold rounded-lg disabled:opacity-50"
+            disabled={loading || !selected}
+            className="rounded-lg bg-brand-500 px-8 py-3 font-semibold text-white disabled:opacity-50"
           >
-            {loading ? "Starting checkout..." : `Continue with ${selectedPlan}`}
+            {loading
+              ? "Starting checkout..."
+              : `Continue with ${selected?.name || "selected plan"}`}
           </button>
           <div className="mt-4">
-            <Link href="/dashboard" className="text-sm text-navy-300 underline">
-              Skip for Now
+            <Link href="/billing" className="text-sm text-navy-200 underline">
+              Skip for now
             </Link>
           </div>
         </div>

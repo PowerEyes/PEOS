@@ -51,7 +51,7 @@ export function PackagesView({ packages }: { packages: any[] }) {
             {(f.images ?? []).map((p: string, i: number) => (
               <div key={p} className="group relative aspect-square overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
                 <img src={imgUrl(p)!} alt="" className="h-full w-full object-contain" />
-                {i === 0 && <span className="absolute left-1 top-1 rounded-full bg-gold-500 px-2 py-0.5 text-[10px] text-white">Main</span>}
+                {i === 0 && <span className="absolute left-1 top-1 rounded-full bg-gold-600 px-2 py-0.5 text-[10px] text-white">Main</span>}
                 <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-white/90 p-1 opacity-0 transition group-hover:opacity-100 max-sm:opacity-100">
                   {i > 0 && <button type="button" title="Make main" onClick={() => setF({ ...f, images: [p, ...f.images.filter((x: string) => x !== p)] })}><Star size={15} /></button>}
                   <button type="button" title="Remove" onClick={() => setF({ ...f, images: f.images.filter((x: string) => x !== p) })}><Trash2 size={15} className="text-rose-600" /></button>

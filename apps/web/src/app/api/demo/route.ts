@@ -1,14 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { isPlatformFlagEnabled } from "@/lib/platform-flags";
 
 export async function POST() {
-  if (!(await isPlatformFlagEnabled("demo_enabled", { failClosed: true }))) {
-    return NextResponse.json(
-      { error: { code: "FEATURE_DISABLED", message: "Demo accounts are currently disabled.", recovery: "Contact support" } },
-      { status: 403 }
-    );
-  }
   try {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;

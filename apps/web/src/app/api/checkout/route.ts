@@ -6,7 +6,6 @@ import { normalizeCartItems } from "@/lib/cart-normalize";
 import { FALLBACK_LENS_USAGE, usageByCode, type LensUsage } from "@/lib/lens-usage";
 import { prescriptionIsComplete, toRxSnapshot, type RxSnapshot } from "@/lib/prescription";
 import { applyDiscountCap, getMaxDiscountPct } from "@/lib/discounts";
-import { getStorefrontConfig } from "@/lib/storefront-config";
 
 const clean = (v: unknown, n: number) => typeof v === "string" ? v.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n) : "";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,8 +33,6 @@ export async function POST(req: Request) {
 
   try {
     const orgId = await getOrgId(), db = serviceDb();
-    // Tenant-scoped anon read; the public view is already filtered by RLS.
-    const storefront = await getStorefrontConfig();
     const productIds = [...new Set(lines.filter((l) => l.productId).map((l) => l.productId!))];
     const packageIds = [...new Set(lines.filter((l) => l.lensPackageId).map((l) => l.lensPackageId!))];
     const optionIds = [...new Set(lines.flatMap((l) => l.optionIds))];
@@ -222,17 +219,11 @@ export async function POST(req: Request) {
       return sum + round2(line.qty * line.unit * (1 - discountPct / 100));
     }, 0));
 
-    // The fee is a real quote line, so the charged total, the saved quote and
-    // the line sum all use the same resolved value. Free shipping is applied
-    // before the line is created and never leaves an orphaned zero-fee line.
-    const wantsDelivery = body.delivery === "delivery";
-    const deliveryFee = wantsDelivery && netSubtotal < storefront.freeShippingThreshold
-      ? round2(storefront.deliveryFee)
-      : 0;
+    const deliveryFee = body.delivery === "delivery" ? 99 : 0;
     if (deliveryFee) saleLines.push({ line_type: "service", description: "Delivery fee", unit_price: deliveryFee, tax_pct: 0, qty: 1, discount_pct: 0 });
     const saleTotal = round2(netSubtotal + deliveryFee);
     const amountMinor = Math.round(saleTotal * 100);
-    const address = wantsDelivery ? {
+    const address = body.delivery === "delivery" ? {
       name: clean(body.address?.name, 80),
       phone: clean(body.address?.phone, 20).replace(/\D/g, "").slice(-10),
       email: clean(body.address?.email, 120),
@@ -272,8 +263,7 @@ export async function POST(req: Request) {
       prescription_snapshot: prescriptionSnapshot,
       rx_evidence: rxEvidence,
       delivery_fee: deliveryFee,
-      currency: storefront.currency,
-      delivery: wantsDelivery ? "delivery" : "pickup",
+      delivery: body.delivery === "delivery" ? "delivery" : "pickup",
       branch_id: branch.id,
       branch_name: branch.name,
       customer,
@@ -285,7 +275,7 @@ export async function POST(req: Request) {
     if (qe || !saved) throw new Error("Could not save the secure checkout quote.");
 
     if (body.payMethod === "cash") {
-      return NextResponse.json({ quoteId: saved.id, amount: amountMinor, currency: storefront.currency });
+      return NextResponse.json({ quoteId: saved.id, amount: amountMinor, currency: "INR" });
     }
 
     const key = process.env.RAZORPAY_KEY_ID, secret = process.env.RAZORPAY_KEY_SECRET;
@@ -298,7 +288,7 @@ export async function POST(req: Request) {
       method: "POST",
       signal: AbortSignal.timeout(15000),
       headers: { Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: amountMinor, currency: storefront.currency, notes, payment_capture: 1 }),
+      body: JSON.stringify({ amount: amountMinor, currency: "INR", notes, payment_capture: 1 }),
     });
     const result = await response.json().catch(() => null);
     if (!response.ok || !result?.id || Number(result.amount) !== amountMinor) {

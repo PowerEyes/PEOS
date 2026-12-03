@@ -52,7 +52,7 @@ export default async function PlatformDashboard() {
         </div>
         <Link
           href="/organisations/new"
-          className="bg-gold-500 hover:bg-gold-600 text-white px-6 py-2 rounded-lg font-semibold transition-colors"
+          className="bg-gold-600 hover:bg-gold-700 text-white px-6 py-2 rounded-lg font-semibold transition-colors"
         >
           + Create Organisation
         </Link>

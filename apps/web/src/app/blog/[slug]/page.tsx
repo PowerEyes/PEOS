@@ -12,29 +12,27 @@ import { Footer } from "@/components/Footer";
 export const revalidate = 3600;
 
 type Params = { params: { slug: string } };
+const coverUrl = (c?: string | null) => !c ? undefined : c.startsWith("http") ? c : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/site-images/${c}`;
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { data } = await supabasePublic().from("blog_posts").select("title,excerpt").eq("slug", params.slug).eq("published",true).single();
-  if (!data) return { title:"Post Not Found" };
-  return {
-    title: data.title,
-    description: data.excerpt,
-    openGraph:{ title:data.title, description:data.excerpt },
-  };
+  const { data } = await supabasePublic().from("blog_posts").select("title,excerpt,seo_title,seo_description,cover_image").eq("slug", params.slug).eq("status", "published").maybeSingle();
+  if (!data) return { title: "Post Not Found", robots: { index: false } };
+  const title = data.seo_title || data.title, description = data.seo_description || data.excerpt || undefined;
+  const img = coverUrl(data.cover_image);
+  return { title, description, alternates: { canonical: `/blog/${params.slug}` }, openGraph: { type: "article", title, description, ...(img ? { images: [{ url: img }] } : {}) } };
 }
-
 export default async function BlogPostPage({ params }: Params) {
   const site = await getSiteSettings();
   const sb = supabasePublic();
   const { data: post } = await sb.from("blog_posts")
-    .select("*").eq("slug", params.slug).eq("published", true).single();
+    .select("*").eq("slug", params.slug).eq("status", "published").single();
   if (!post) notFound();
 
   // Related posts (same tags, limit 3)
   const tags = post.tags ?? [];
   const { data: related } = await sb.from("blog_posts")
-    .select("id,title,slug,excerpt,cover_image,published_at,author_name,reading_time")
-    .eq("published", true).neq("id", post.id)
+    .select("id,title,slug,excerpt,cover_image,published_at,author")
+    .eq("status", "published").neq("id", post.id)
     .overlaps("tags", tags.length ? tags : ["general"])
     .limit(3);
 
@@ -42,9 +40,7 @@ export default async function BlogPostPage({ params }: Params) {
     ? new Date(post.published_at).toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"})
     : new Date(post.created_at).toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"});
 
-  const imgUrl = post.cover_image
-    ? (post.cover_image.startsWith("http") ? post.cover_image : `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/blog/${post.cover_image}`)
-    : null;
+  const imgUrl = coverUrl(post.cover_image) ?? null;
 
   return (
     <div className="min-h-screen bg-white">
@@ -77,9 +73,9 @@ export default async function BlogPostPage({ params }: Params) {
           {post.excerpt && <p className="text-lg text-slate-500 leading-relaxed mb-5">{post.excerpt}</p>}
           {/* Meta */}
           <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500 pb-5 border-b border-slate-100">
-            <span className="flex items-center gap-1.5"><User size={14}/>{post.author_name ?? "Our team"}</span>
+            <span className="flex items-center gap-1.5"><User size={14}/>{post.author ?? "Our team"}</span>
             <span className="flex items-center gap-1.5"><Calendar size={14}/>{publishDate}</span>
-            {post.reading_time && <span className="flex items-center gap-1.5"><Clock size={14}/>{post.reading_time} min read</span>}
+            <span className="flex items-center gap-1.5"><Clock size={14}/>{Math.max(1, Math.round(String(post.body ?? "").replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length / 200))} min read</span>
           </div>
         </div>
 
@@ -110,7 +106,7 @@ export default async function BlogPostPage({ params }: Params) {
             <h2 className="font-bold text-2xl text-navy-900 mb-5">Related Articles</h2>
             <div className="grid gap-5 sm:grid-cols-3">
               {(related ?? []).map((r: any) => {
-                const rImg = r.cover_image ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/blog/${r.cover_image}` : null;
+                const rImg = coverUrl(r.cover_image) ?? null;
                 return (
                   <Link key={r.id} href={`/blog/${r.slug}`} className="group rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden hover:shadow-md hover:-translate-y-0.5 transition">
                     <div className="aspect-video bg-slate-100">
@@ -120,7 +116,7 @@ export default async function BlogPostPage({ params }: Params) {
                     <div className="p-4">
                       <p className="font-semibold text-sm text-navy-900 leading-snug line-clamp-2 group-hover:text-gold-600 transition">{r.title}</p>
                       {r.excerpt && <p className="text-xs text-slate-500 mt-1 line-clamp-2">{r.excerpt}</p>}
-                      <p className="text-xs text-slate-400 mt-2">{r.author_name ?? "Our team"}</p>
+                      <p className="text-xs text-slate-400 mt-2">{r.author ?? "Our team"}</p>
                     </div>
                   </Link>);})}
             </div>

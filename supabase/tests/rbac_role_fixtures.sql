@@ -11,6 +11,9 @@
 -- cashier keeps the documented `credit_notes.issue` grant even though the
 -- owner/admin credit-note trigger wins at write time; the access suite asserts
 -- both facts rather than silently resolving the historical conflict.
+-- Fixtures are loaded as the migration owner: clear any JWT/role left by the including suite.
+reset role;
+select set_config('request.jwt.claim.sub', '', true), set_config('request.jwt.claims', '', true);
 
 create temp table if not exists _rbac as
 select
@@ -59,8 +62,8 @@ on conflict (id) do nothing;
 
 insert into public.profiles
   (id, org_id, branch_id, full_name, role_key, is_approved, deactivated, branch_reviewed)
-select owner_id, org_a, null, 'RBAC Owner', 'owner', true, false, true from _rbac
-union all select admin_id, org_a, null, 'RBAC Admin', 'admin', true, false, true from _rbac
+select owner_id, org_a, null::uuid, 'RBAC Owner', 'owner', true, false, true from _rbac
+union all select admin_id, org_a, null::uuid, 'RBAC Admin', 'admin', true, false, true from _rbac
 union all select branch_manager_id, org_a, branch_east, 'RBAC Branch Manager', 'branch_manager', true, false, true from _rbac
 union all select cashier_id, org_a, branch_east, 'RBAC Cashier', 'cashier', true, false, true from _rbac
 union all select optometrist_id, org_a, branch_west, 'RBAC Optometrist', 'optometrist', true, false, true from _rbac

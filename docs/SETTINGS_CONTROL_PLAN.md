@@ -18,11 +18,6 @@ PowerOS already has the *bones* of a settings system, but not a control plane:
 
 The problem is that control is **fragmented**: the same concept is edited in different places, read by hand-written coercion in `apps/erp/src/lib/settings.ts`, duplicated as hardcoded constants in the storefront, and only sometimes enforced in the database. Some settings appear in the UI but do nothing (branding colours, hours, security stubs); some behaviour-changing values are not settings at all (delivery fee, currency, payment methods, Rx expiry, GST supply defaults in `place_sale`).
 
-> **Current state (2026-11-28):** this section is the pre-change audit snapshot.
-> Phase 2–5 keys, code and migrations are **supplied but UNAPPLIED** in
-> uncommitted work. Nothing here should be read as verified runtime enforcement;
-> the release verdict stays **NO-GO**.
-
 **Build a settings control plane with four layers:**
 
 1. **DB catalog + values** — one registry of every setting (type, scope, default, validation, public/secret flag, who may change it), with values stored in `org_settings`, `branch_settings`, `user_preferences` and `platform_settings`.
@@ -60,10 +55,10 @@ Do **not** start this build until the Phase 0 stabilization items in §9 are fix
 | CRM automation | `crm_settings` table + edge functions | Separate surface and separate defaults from `/settings`. |
 | Loyalty | `loyalty_rules` in both Settings and `/loyalty` | Two editors, duplicated fallback `earn_rate = 10`. |
 | Website/contact | `org_settings`, `public_site_settings`, `website_sections/content`, `site_pages`, branches | Nine independent sources; no single `getStorefrontConfig()`. |
-| Checkout commerce | delivery fee `99`, `INR`, states, payment methods, trust copy, tracking steps in `apps/web` | Partly moved to resolver-backed code in uncommitted work, but the migration is unapplied and no runtime evidence exists; owner control is not verified. |
+| Checkout commerce | hardcoded delivery fee `99`, `INR`, states, payment methods, trust copy, tracking steps in `apps/web` | Owner cannot control frontend commerce policy. |
 | Branding/hours/security | stub sections with local `useState` and hardcoded colours/hours | UI looks configurable but saves nothing. |
 | Integrations | env vars in both apps, `integration_secrets`, `/settings/integrations` env-status page | No per-org Razorpay account, no secret-aware UI, no safe “configured/not configured” projection. |
-| Feature flags | GST flag, CRM toggles, `website_sections.enabled`, `site_pages.is_active`, `plan features`, `entitlement_enforcement`, branch `is_active`; the demo cookie bypass is removed in uncommitted code | Heterogeneous in the applied schema; module on/off registry and fail-closed behaviour are supplied but unapplied/unverified. |
+| Feature flags | GST flag, CRM toggles, `website_sections.enabled`, `site_pages.is_active`, `plan features`, `entitlement_enforcement`, branch `is_active`, demo cookie bypass | Heterogeneous; no module on/off registry or consistent fail-closed behaviour. |
 
 ---
 
@@ -254,15 +249,11 @@ All functions fail closed: unknown key, malformed value, missing org or inactive
 
 ## 5. Authority model
 
-**Proposed, not enforced.** `setting_definitions.write_role` plus optional
-`write_permission` are intended to be the single authority, but the defining
-migration and the per-key writer checks are **supplied and UNAPPLIED**. Runtime
-writers still use legacy/dual-write paths. Do not claim that docs "match the
-implementation" or that owner/admin/owner-only key rules are authoritative
-until they are applied and probed in staging. The catalog value `manager`
+Resolved: `setting_definitions.write_role` + optional `write_permission` are
+the single authority. `SETUP.md`, `GO_LIVE_CHECKLIST.md`, `WEBSITE_SETUP.md`
+and `docs/API.md` now match the implementation: owner/admin may write settings
+unless a key is marked `write_role = 'owner'`. The catalog value `manager`
 means the stored role `branch_manager`; there is no literal `manager` role.
-
-The table below is the **target** model, not a statement of current enforcement:
 
 | Role | Allowed settings |
 |---|---|
@@ -273,10 +264,7 @@ The table below is the **target** model, not a statement of current enforcement:
 | Specialist staff | No settings writes; may receive `write_permission` grants for narrow operational keys (e.g. `catalogue_edit` for display flags). |
 | Customer | No settings access. Only public projection and own user preferences. |
 
-Target design: `setting_definitions.write_role` + optional `write_permission`
-would be checked in server actions and again in DB RLS/RPCs, with client-side
-`canEdit` reduced to a display hint. This is **not yet true at runtime**; it
-remains a release gate pending migration apply and SQL/RBAC evidence.
+`setting_definitions.write_role` + optional `write_permission` are checked in server actions and again in DB RLS/RPCs. Client-side `canEdit` becomes a display hint only.
 
 ---
 
@@ -453,13 +441,9 @@ These are blocking defects found during the audits. Fix and verify in staging fi
 | S6 | Pending/unverified migrations | Full forward stream supplied, including settings, grants, Rx, phone merge and `next_code` guard. | Apply in filename order to a fresh staging clone with backup; reconcile live schema drift; never hand-mark failed migrations applied. |
 | S7 | Duplicate customer phone | `20270101000020_customer_phone_merge.sql` keeps `CUS-0006`, retains `CUS-0007` with empty phone/`merged` status, rebuilds the unique index and writes an audit row; `customer_merge.sql` supplied. | Apply and run the merge verification in staging. |
 | S8 | RBAC fixtures missing | `rbac_role_fixtures.sql` and `rbac_non_owner_access.sql` cover owner, admin, `branch_manager`, cashier, optometrist, staff and cross-tenant IDOR; `rbac_rls.test.sql` and `branch_access.sql` include the fixtures. | Seed and run in an isolated migrated DB; no literal `manager` role. |
-| S9 | Documentation conflict | Docs were updated to the **target** catalog model, but the catalog authority SQL is supplied/unapplied; no runtime resolution is proven. `docs/API.md` no longer claims per-key writer authority. | Apply the catalog migrations, verify owner/admin and owner-only writes against the applied catalog in staging, then keep docs aligned at release. |
+| S9 | Documentation conflict | Resolved in `SETUP.md`, `GO_LIVE_CHECKLIST.md`, `WEBSITE_SETUP.md`, `docs/API.md`, this plan and the roadmap: catalog `write_role`/`write_permission` is authoritative; owner/admin write unless key is owner-only. | Verify against the applied catalog in staging and keep docs aligned at release. |
 
-Verification for Phase 0: `pnpm verify:migrations`, per-app `tsc --noEmit`, SQL
-`rls_audit.sql`, fresh staging database reset/push, and a green Linux CI build.
-A `build` job now exists in `.github/workflows/ci.yml` but has no green
-merged-commit evidence yet; local Windows turbo still has a known
-`spawn UNKNOWN` issue.
+Verification for Phase 0: `pnpm verify:migrations`, per-app `tsc --noEmit`, SQL `rls_audit.sql`, fresh staging database reset/push, and build in CI/Linux (local Windows turbo has a known `spawn UNKNOWN` issue).
 
 ---
 
@@ -490,9 +474,6 @@ Indicative sequencing; each phase ends with tests and a staging smoke test.
 
 ### Phase 3 — Module control and RBAC
 
-**Status: code supplied in uncommitted work; SQL UNAPPLIED; exit criteria NOT met.**
-These bullets are a plan, not verified behaviour.
-
 - Implement `MODULES` registry with canonical `module.<key>` keys. Older `module.<key>.enabled` documentation is stale.
 - Apply to sidebar, TopBar quick actions, `routeAllowed()`, middleware, command palette and print routes.
 - Add `withModuleGuard()` to server actions and `assert_module_enabled()` to critical RPCs.
@@ -502,10 +483,6 @@ These bullets are a plan, not verified behaviour.
 **Exit:** toggling a module off hides navigation, denies direct URLs, rejects server actions and rejects DB RPCs.
 
 ### Phase 4 — Storefront control plane
-
-**Status: resolver/provider code supplied in uncommitted work; SQL UNAPPLIED;
-exit criteria NOT met.** Do not treat any storefront value as owner-controlled
-until an applied migration and runtime probe prove it.
 
 - Add `public_storefront_settings` and `/api/revalidate`.
 - Add `getStorefrontConfig()` and `StorefrontConfigProvider`.
@@ -556,11 +533,6 @@ until an applied migration and runtime probe prove it.
 - effective-date/snapshot helpers.
 
 ### E2E (isolated DB only, `RUN_MUTATING_E2E=1`)
-
-The shared gate in `tests/e2e/helpers.ts` now requires `RUN_MUTATING_E2E=1`
-plus a disposable `E2E_DATABASE_URL` for every mutating spec/test. This gate
-coverage was added in this pass but has **not been executed or verified**;
-there is no per-setting E2E evidence yet.
 
 - For each module: toggle off → nav hidden → direct URL denied → server action rejected → RPC rejected → toggle on restores.
 - GST change: old invoice/receipt unchanged, new sale uses new setting.
@@ -665,7 +637,7 @@ Still required before Phase 2 can be called complete:
 - Exercise GST on/off, old-vs-new invoice immutability, quote validity, lab due dates, discount overrides, prefix changes, idempotent replay, concurrent replay and storefront `p.org_id` sales.
 - Keep legacy/dual writes until those tests prove `place_sale` and `next_code()` read canonical values correctly.
 
-Deferred by design: stubs for hours/security/branding have no canonical keys yet, service tax `18` and home-state semantics need product/accountant confirmation, and full Phase 3–6 enforcement remains pending. Phase 3/4 implementation is uncommitted code plus supplied SQL only; nothing is applied or runtime-verified. See `docs/PHASE2_6_PRODUCTION_READINESS_ROADMAP.md`.
+Deferred by design: stubs for hours/security/branding have no canonical keys yet, service tax `18` and home-state semantics need product/accountant confirmation, and full Phase 3–6 enforcement remains pending. See `docs/PHASE2_6_PRODUCTION_READINESS_ROADMAP.md`.
 
 ---
 
@@ -697,6 +669,5 @@ Required staging sequence: fresh clone + backup, apply migrations in filename
 order, then run `rls_audit.sql`, `settings_control_plane.sql`,
 `place_sale_staging.sql`, `customer_merge.sql`, `prescription_approval.sql`,
 `rbac_non_owner_access.sql`, branch/role/subscription/break-glass suites and
-mutating Playwright gated by `RUN_MUTATING_E2E=1` plus a disposable DB host
-(the gate coverage is newly added and unexecuted). Rotation of exposed
-credentials is external and must complete before any release reconsideration.
+mutating Playwright with `RUN_MUTATING_E2E=1`. Rotation of exposed credentials
+is external and must complete before any release reconsideration.

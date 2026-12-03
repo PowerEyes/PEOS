@@ -16,7 +16,15 @@ const eff = (s: any) => (s.kind === "quotation" && ["draft", "sent"].includes(s.
 const label = (s: string) => s.replace("_", " ");
 const WA_DEFAULT: Record<string, string> = { draft: "order_confirmed", sent: "order_confirmed", converted: "order_confirmed", lab_pending: "order_in_progress", in_workshop: "order_in_progress", qc: "order_qc", ready: "order_ready", delivered: "order_delivered", cancelled: "order_cancelled" };
 
-function Detail({ id, onClose, onConvert }: { id: string | null; onClose: () => void; onConvert: (d: any) => void }) {
+const PROD: Record<string, string> = { not_required: "", done: "lab done", in_workshop: "in workshop", in_qc: "in QC", awaiting_lens: "awaiting lens" };
+const FUL: Record<string, string> = { unfulfilled: "", ready_for_handover: "ready to hand over", partial: "part handed over", fulfilled: "handed over", cancelled: "" };
+function StatePills({ st }: { st?: { production_state?: string; fulfilment_state?: string } }) {
+  if (!st) return null;
+  const p = PROD[st.production_state ?? ""], f = FUL[st.fulfilment_state ?? ""];
+  if (!p && !f) return null;
+  return <>{p && <Pill tone={st.production_state === "awaiting_lens" ? "gold" : st.production_state === "done" ? "green" : "purple"}>{p}</Pill>}{f && <Pill tone={st.fulfilment_state === "fulfilled" ? "green" : "blue"}>{f}</Pill>}</>;
+}
+function Detail({ id, onClose, onConvert, states }: { id: string | null; onClose: () => void; onConvert: (d: any) => void; states?: Record<string, any> }) {
   const router = useRouter(); const toast = useToast(); const [d, setD] = useState<any>(null); const [tick, setTick] = useState(0); const [payOpen, setPayOpen] = useState(false);
   const [pay, setPay] = useState({ amount: "", method: "cash", reference: "" }); const [busy, setBusy] = useState(false);
   const [events, setEvents] = useState<any[]>([]); const [rxImg, setRxImg] = useState("");
@@ -38,7 +46,7 @@ function Detail({ id, onClose, onConvert }: { id: string | null; onClose: () => 
   return (<><Modal open onClose={onClose} wide title={`${d.kind === "order" ? "Order" : "Quotation"} ${d.code}`} subtitle={`${c.full_name} | ${c.vision_id} | ${d.branches?.name} | ${new Date(d.created_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}`}>
     <div className="grid gap-4 p-6 lg:grid-cols-[1fr_300px]">
       <div className="space-y-4">
-        <div className="flex flex-wrap gap-2"><Pill tone={TONE[status]}>{label(status)}</Pill>{d.kind === "order" && <Pill tone={TONE[d.payment_status]}>{d.payment_status}</Pill>}{d.needs_lab && <Pill tone="purple">needs lab</Pill>}</div>
+        <div className="flex flex-wrap gap-2"><Pill tone={TONE[status]}>{label(status)}</Pill>{d.kind === "order" && <Pill tone={TONE[d.payment_status]}>{d.payment_status}</Pill>}{d.needs_lab && <Pill tone="purple">needs lab</Pill>}{d.kind === "order" && <StatePills st={states?.[d.id]} />}</div>
         <div className="card divide-y divide-slate-100 overflow-hidden">{lines.map((l: any) => <div key={l.id} className="flex items-start justify-between gap-3 px-4 py-3 text-sm"><div className="min-w-0"><p className="font-medium">{l.description}</p>{l.details && <p className="text-xs text-slate-500">{l.details}</p>}
           <p className="text-xs text-slate-500">{l.qty} x {inr(l.unit_price)}{Number(l.discount_pct) > 0 ? ` | ${l.discount_pct}% off` : ""}</p></div><p className="font-semibold">{inr(l.line_total)}</p></div>)}</div>
         {rx && <div className="rounded-2xl bg-navy-50 p-4 text-sm">
@@ -122,8 +130,8 @@ export function SalesView(props: any) {
       <div className="card divide-y divide-slate-100 overflow-hidden">{rows.map((s: any) => { const st = eff(s); return (
         <button key={s.id} onClick={() => setOpenId(s.id)} className="flex w-full items-center gap-4 px-4 py-3 text-left transition hover:bg-navy-50">
           <span className="min-w-0 flex-1"><span className="block font-semibold">{s.customers?.full_name} <span className="font-normal text-slate-500">{s.code}</span></span><span className="block text-xs text-slate-500">{new Date(s.created_at).toLocaleDateString("en-IN", { dateStyle: "medium" })}{s.kind === "order" && Number(s.grand_total) > Number(s.paid_total) ? ` | due ${inr(Number(s.grand_total) - Number(s.paid_total))}` : ""}</span></span>
-          <span className="hidden font-semibold sm:block">{inr(s.grand_total)}</span>{s.kind === "order" && <Pill tone={TONE[s.payment_status]}>{s.payment_status}</Pill>}<Pill tone={TONE[st]}>{label(st)}</Pill></button>); })}</div>}
-    <AnimatePresence>{pos && <Pos key="pos" {...props} preset={pos} onClose={() => setPos(null)} onDone={(id: string) => { setPos(null); router.refresh(); setOpenId(id); }} />}</AnimatePresence>
-    <Detail id={openId} onClose={() => setOpenId(null)} onConvert={(d) => { setOpenId(null); setPos({ quotation: d }); }} />
+          <span className="hidden font-semibold sm:block">{inr(s.grand_total)}</span>{s.kind === "order" && <Pill tone={TONE[s.payment_status]}>{s.payment_status}</Pill>}{s.kind === "order" && <StatePills st={props.states?.[s.id]} />}<Pill tone={TONE[st]}>{label(st)}</Pill></button>); })}</div>}
+    <AnimatePresence>{pos && <Pos key="pos" {...props} preset={pos} onClose={() => setPos(null)} onDone={(id: string) => { setPos(null); router.refresh(); setOpenId(id || null); }} />}</AnimatePresence>
+    <Detail id={openId} states={props.states} onClose={() => setOpenId(null)} onConvert={(d) => { setOpenId(null); setPos({ quotation: d }); }} />
   </div>);
 }
