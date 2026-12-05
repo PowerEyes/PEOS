@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks a deployment's environment variables BEFORE going live. Reads .env-style files; never prints secret values.
-// Usage: node scripts/preflight.mjs erp apps/erp/.env.production   (app = erp | web | saas-website)
+// Usage: node scripts/preflight.mjs erp apps/erp/.env.production   (app = erp | web | saas-website | saas-platform)
 import { readFileSync } from "node:fs";
 const [app, file] = process.argv.slice(2);
 const SPECS = {
@@ -27,9 +27,15 @@ const SPECS = {
     secrets: ["SUPABASE_SERVICE_ROLE_KEY", "CRON_SECRET", "EMAIL_SERVICE_TOKEN"],
     urls: ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_ERP_URL"],
   },
+  "saas-platform": {
+    required: ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_PLATFORM_URL", "NEXT_PUBLIC_ERP_URL"],
+    groups: { "Transactional email (invitations, notifications)": ["EMAIL_SERVICE_URL", "EMAIL_SERVICE_TOKEN"] },
+    secrets: ["SUPABASE_SERVICE_ROLE_KEY", "EMAIL_SERVICE_TOKEN"],
+    urls: ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_PLATFORM_URL", "NEXT_PUBLIC_ERP_URL"],
+  },
 };
 const spec = SPECS[app];
-if (!spec || !file) { console.error("Usage: node scripts/preflight.mjs <erp|web|saas-website> <env-file>"); process.exit(2); }
+if (!spec || !file) { console.error("Usage: node scripts/preflight.mjs <erp|web|saas-website|saas-platform> <env-file>"); process.exit(2); }
 const env = {};
 for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
   const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/); if (!m) continue;

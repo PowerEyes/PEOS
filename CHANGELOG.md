@@ -1,3 +1,17 @@
+## p16 — spreadsheet import/export, KPI dashboard, PWA push, Phase 7 migrations
+
+- **Product spreadsheet import/export**: CSV and XLSX/XLS on Inventory — template download, header-alias mapping, duplicate SKU/barcode detection, and a preview showing create/update/skip per row *before* anything is written (default is skip duplicates). Capped at 4 MB / 2000 rows. New `xlsx` dependency; logic in `apps/erp/src/lib/{product-sheet,xlsx-server}.ts`.
+- **Bulk entry**: typed grid with inline validation and per-row problem messages, draft restore after reload, auto SKU, undo, Ctrl+Enter save.
+- **KPI dashboard** (`/reports/kpi`): net sales, gross profit/margin, orders, AOV, branch and category sales, inventory valuation, dead stock, turnover, pending orders, outstanding balance, new vs returning customers, prescription-to-sale conversion, remake rate and staff performance — with date/branch filters, period-over-period deltas, alerts, CSV export and print.
+- **Push + PWA**: `web-push` send route (`/api/push/send`), per-device notification toggle, install banners on web and ERP, and a service worker that now excludes Rx/account/PDF/auth responses from the cache.
+- **Homepage redesign**: new `HomeIcons`, `HeroSlider` updates, `manifest.json`; migration `20270302000100_homepage_redesign_and_push.sql`.
+- **Migrations reconciled**: 28 release migrations moved out of `supabase/migrations-archive/` into `supabase/migrations/`, so `pnpm verify:migrations` now validates them (173 unique versions, no duplicate content).
+- **Settings**: `@poweros/settings` gains public/server/module schemas; company, branding, policy and website writes now go through the governed writer (owner-only keys, `proposeSettingChange` → `approveSettingChange`).
+- **Print**: prescription and tax-invoice sheets aligned to the reference layouts (`dmyTimeMer`, underlined title, redesigned paid stamp); hydration hardening in the ERP and web root layouts.
+- **Fix**: `packages/settings/src/*` used extensionless relative imports, which made `apps/erp/tests/module-routes.test.mjs` fail at HEAD; all 19 specifiers now carry an explicit `.ts`.
+- **Tests**: 28 → 33 test files and 110 assertions green (`pnpm test:unit`) — new `product-sheet`, `print-brand`, `service-worker`, `settings-write` and `preflight` suites, plus an extended `rx-ocr`.
+- Not done here: the Playwright suite (it needs a real login), and 17 of the 30 changed code paths still have no test — they are UI and server actions that only an end-to-end run covers.
+
 ## p15 — print fixes, brand sync, KPIs
 - Fixed hydration error on all A5 prints (style tag now injected as raw CSS).
 - "Examined by" autofills with the logged-in user (Rx screen, POS Rx drawer; server falls back to the saver's name if blank).

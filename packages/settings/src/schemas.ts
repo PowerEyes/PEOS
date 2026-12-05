@@ -1,4 +1,4 @@
-import type { SettingDefinition } from "./types";
+import type { SettingDefinition } from "./types.ts";
 
 export interface ValidationResult {
   ok: boolean;

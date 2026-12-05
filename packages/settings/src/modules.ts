@@ -1,4 +1,4 @@
-import type { ModuleDefinition } from "./types";
+import type { ModuleDefinition } from "./types.ts";
 
 /**
  * Read-only in Phase 1. The same registry will later drive sidebar routes,

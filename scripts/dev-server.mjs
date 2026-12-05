@@ -11,6 +11,10 @@ if (app !== "erp" && app !== "web") {
 
 const port = Number(process.env.PORT || (app === "erp" ? 3001 : 3000));
 const dir = fileURLToPath(new URL(`../apps/${app}`, import.meta.url));
+// PostCSS/Tailwind resolve tailwind.config.* relative to process.cwd(), not the
+// Next project dir. Chdir into the app so the shared preset (navy, gold, canvas)
+// loads even when this launcher is invoked from the repo root.
+try { process.chdir(dir); } catch { /* keep caller cwd if the app dir is missing */ }
 const require = createRequire(path.join(dir, "package.json"));
 const next = require("next");
 const devApp = next({ dev: true, dir, hostname: "localhost", port });

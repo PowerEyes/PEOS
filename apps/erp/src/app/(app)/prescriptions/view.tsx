@@ -29,7 +29,7 @@ import {
 } from "@poweros/business-rules";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { WhatsAppSend } from "@/components/WhatsAppSend";
-import { createPrescription, setPrescriptionReview } from "./actions";
+import { createPrescription, setPrescriptionReview, updatePrescription } from "./actions";
 import { OCR_CONSENT_TEXT } from "@poweros/business-rules";
 const ocrConsent = (): boolean => {
   try {
@@ -737,11 +737,35 @@ function Detail({
   const [img, setImg] = useState("");
   const [reason, setReason] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editRx, setEditRx] = useState<RxValues>(emptyRx());
+  const [editExaminer, setEditExaminer] = useState("");
+  const [editValid, setEditValid] = useState("");
+  const [editRemarks, setEditRemarks] = useState("");
   const toast = useToast();
   const router = useRouter();
   useEffect(() => {
     setImg("");
     setReason("");
+    setEditing(false);
+    if (r) {
+      setEditRx({
+        od: {
+          sph: r.od_sph ?? null, cyl: r.od_cyl ?? null, axis: r.od_axis ?? null,
+          add: r.od_add ?? null, va_dist: r.od_va_dist ?? "6/6", va_near: r.od_va_near ?? "N6",
+        },
+        os: {
+          sph: r.os_sph ?? null, cyl: r.os_cyl ?? null, axis: r.os_axis ?? null,
+          add: r.os_add ?? null, va_dist: r.os_va_dist ?? "6/6", va_near: r.os_va_near ?? "N6",
+        },
+        pd_far: r.pd_far ?? null,
+        pd_near: r.pd_near ?? null,
+      });
+      setEditExaminer(r.examined_by ?? "");
+      setEditValid(r.valid_till ? String(r.valid_till).slice(0, 10) : "");
+      setEditRemarks(r.remarks ?? "");
+    }
     if (r?.image_path)
       supabaseBrowser()
         .storage.from("prescriptions")
@@ -750,6 +774,29 @@ function Detail({
   }, [r?.id]);
   if (!r)
     return <Modal open={false} onClose={onClose} title="" children={null} />;
+
+  const isApproved = r.review_status === "approved";
+
+  async function saveEdit() {
+    if (editBusy) return;
+    setEditBusy(true);
+    try {
+      const res = await updatePrescription({
+        id: r.id,
+        examined_by: editExaminer,
+        valid_till: editValid,
+        remarks: editRemarks,
+        values: editRx,
+      });
+      if (res.error) return toast(res.error, "err");
+      toast(res.ok ?? "Prescription updated");
+      setEditing(false);
+      onClose();
+      router.refresh();
+    } finally {
+      setEditBusy(false);
+    }
+  }
 
   async function review(
     decision: "approve" | "reapprove" | "reject" | "request_correction",
@@ -805,16 +852,67 @@ function Detail({
       subtitle={`${r.customers?.full_name} | ${r.customers?.vision_id}`}
     >
       <div className="space-y-4 p-6">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {eyeRow("od")}
-          {eyeRow("os")}
-        </div>
-        <p className="text-sm text-slate-600">
-          PD far {r.pd_far ?? "-"} mm | PD near {r.pd_near ?? "-"} mm | Examined
-          by {r.examined_by || "-"} | Valid till{" "}
-          {new Date(r.valid_till).toLocaleDateString("en-IN")}
-        </p>
-        {r.remarks && <p className="text-sm">{r.remarks}</p>}
+        {editing && !isApproved ? (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <EyeCard
+                side="od"
+                v={editRx.od}
+                set={(k, val) => setEditRx((x) => ({ ...x, od: { ...x.od, [k]: val } }))}
+                check={new Set()}
+              />
+              <EyeCard
+                side="os"
+                v={editRx.os}
+                set={(k, val) => setEditRx((x) => ({ ...x, os: { ...x.os, [k]: val } }))}
+                check={new Set()}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-500">PD far (mm)</span>
+                <input type="number" step="0.5" className="field" value={editRx.pd_far ?? ""} onChange={(e) => setEditRx((x) => ({ ...x, pd_far: e.target.value === "" ? null : Number(e.target.value) }))} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-500">PD near (mm)</span>
+                <input type="number" step="0.5" className="field" value={editRx.pd_near ?? ""} onChange={(e) => setEditRx((x) => ({ ...x, pd_near: e.target.value === "" ? null : Number(e.target.value) }))} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-500">Examined by</span>
+                <input className="field" value={editExaminer} onChange={(e) => setEditExaminer(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs text-slate-500">Valid till</span>
+                <input type="date" className="field" value={editValid} onChange={(e) => setEditValid(e.target.value)} />
+              </label>
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-xs text-slate-500">Remarks</span>
+              <textarea rows={2} maxLength={300} className="field" value={editRemarks} onChange={(e) => setEditRemarks(e.target.value)} />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button disabled={editBusy} onClick={() => void saveEdit()} className="btn btn-primary">
+                {editBusy ? "Saving…" : "Save Rx Changes"}
+              </button>
+              <button type="button" disabled={editBusy} onClick={() => setEditing(false)} className="btn btn-ghost">
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {eyeRow("od")}
+              {eyeRow("os")}
+            </div>
+            <p className="text-sm text-slate-600">
+              PD far {r.pd_far ?? "-"} mm | PD near {r.pd_near ?? "-"} mm | Examined
+              by {r.examined_by || "-"} | Valid till{" "}
+              {new Date(r.valid_till).toLocaleDateString("en-IN")}
+            </p>
+            {r.remarks && <p className="text-sm">{r.remarks}</p>}
+          </>
+        )}
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
           <Pill tone={r.review_status === "approved" ? "green" : r.review_status === "rejected" ? "red" : "gold"}>
             {r.review_status || "pending"}
@@ -865,6 +963,16 @@ function Detail({
           />
         )}
         <div className="flex flex-wrap gap-2">
+          {!isApproved && !editing && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="btn btn-gold"
+            >
+              <Pencil size={16} />
+              Edit Rx
+            </button>
+          )}
           <a
             href={`/print/rx/${r.id}`}
             target="_blank"
@@ -903,7 +1011,7 @@ export function RxView({
 }) {
   const sp = useSearchParams();
   const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(sp.get("q") ?? "");
   const [sel, setSel] = useState<any | null>(null);
   useEffect(() => {
     if (sp.get("new")) setOpen(true);

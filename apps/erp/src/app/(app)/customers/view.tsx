@@ -26,7 +26,7 @@ function AddCustomer({ open, onClose }: { open: boolean; onClose: () => void }) 
           <input name="whatsapp" placeholder="WhatsApp number" className="field" />
           <input name="phone" required placeholder="Contact number *" className="field" /></div>
         <input name="email" type="email" placeholder="Email (optional)" className="field" />
-        <input name="referred_by_doctor" placeholder="Referred by doctor (optional)" className="field" />
+        <input name="referred_by_doctor" placeholder="Referred by doctor (optional)" list="doctor-list" className="field" />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="field flex items-center gap-3 text-sm"><label className="flex gap-1 items-center"><input type="radio" name="gender" value="male" defaultChecked />Male</label>
             <label className="flex gap-1 items-center"><input type="radio" name="gender" value="female" />Female</label></div>
@@ -63,7 +63,7 @@ function EditCustomer({ c, onClose }: { c: Customer | null; onClose: () => void 
       <input name="full_name" required placeholder="Full name *" className="field" defaultValue={c.full_name}/>
       <div className="grid gap-3 sm:grid-cols-2"><input name="phone" required placeholder="Contact number *" className="field" defaultValue={c.phone??""}/><input name="whatsapp" placeholder="WhatsApp" className="field" defaultValue={c.whatsapp??""}/></div>
       <input name="email" type="email" placeholder="Email (optional)" className="field" defaultValue={c.email??""}/>
-      <input name="referred_by_doctor" placeholder="Referred by doctor" className="field" defaultValue={c.referred_by_doctor??""}/>
+      <input name="referred_by_doctor" placeholder="Referred by doctor" list="doctor-list" className="field" defaultValue={c.referred_by_doctor??""}/>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div className="field flex items-center gap-4 text-sm"><label className="flex gap-1 items-center"><input type="radio" name="gender" value="male" defaultChecked={c.gender==="male"}/> Male</label><label className="flex gap-1 items-center"><input type="radio" name="gender" value="female" defaultChecked={c.gender==="female"}/> Female</label></div><input name="dob" type="date" className="field" defaultValue={c.dob??""} aria-label="Date of birth"/></div>
       <p className="text-sm font-semibold text-navy-700">Address</p>
       <textarea name="address_line1" placeholder="Address line 1" rows={2} className="field" defaultValue={c.address_line1??""}/>
@@ -134,6 +134,7 @@ function Customer360({ c, onClose }: { c: Customer | null; onClose: () => void }
 export function CustomersView({ initial }: { initial: Customer[] }) {
   const [q, setQ] = useState(""); const [adding, setAdding] = useState(false); const [sel, setSel] = useState<Customer | null>(null);
   const sp = useSearchParams();
+  const doctors = Array.from(new Set(initial.map((c) => c.referred_by_doctor).filter((d): d is string => !!d && d.trim().length > 0))).sort((a, b) => a.localeCompare(b));
   useEffect(() => { if (sp.get("new")) setAdding(true); }, [sp]);
   useEffect(() => { const id = sp.get("open"); const f = id && initial.find((x) => x.id === id); if (f) setSel(f); }, [sp]);
   const rows = initial.filter((c) => `${c.full_name} ${c.phone} ${c.email ?? ""} ${c.vision_id} ${c.customer_code}`.toLowerCase().includes(q.toLowerCase()));
@@ -152,5 +153,8 @@ export function CustomersView({ initial }: { initial: Customer[] }) {
               <span className="hidden text-xs text-slate-500 sm:block">{c.vision_id}</span><Pill tone="green">{c.status}</Pill></button>))}</div>}
       <AddCustomer open={adding} onClose={() => setAdding(false)} />
       <Customer360 c={sel} onClose={() => setSel(null)} />
+      <datalist id="doctor-list">
+        {doctors.map((d) => <option key={d} value={d} />)}
+      </datalist>
     </div>);
 }

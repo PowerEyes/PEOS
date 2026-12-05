@@ -42,3 +42,10 @@ export const dmyTime = (x?: string | null, tz = "Asia/Kolkata") => {
   const t = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(x));
   return `${dmy(x, tz)} ${t}`;
 };
+// Reference design prints the clock as "05-06-2026 21:01 PM" — 24-hour time plus an
+// AM/PM marker, so match it exactly rather than restyling the time.
+export const dmyTimeMer = (x?: string | null, tz = "Asia/Kolkata") => {
+  if (!x) return "";
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hourCycle: "h23" }).format(new Date(x)));
+  return `${dmyTime(x, tz)} ${h >= 12 && h < 24 ? "PM" : "AM"}`;
+};

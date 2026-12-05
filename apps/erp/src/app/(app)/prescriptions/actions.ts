@@ -60,3 +60,48 @@ export async function setPrescriptionReview(input: unknown): Promise<{ error?: s
   revalidatePath("/prescriptions");
   return { ok: `Prescription ${String((data as any)?.review_status ?? "updated")}` };
 }
+
+const updateSchema = z.object({
+  id: z.string().uuid("Invalid prescription"),
+  examined_by: z.string().trim().max(80),
+  valid_till: z.string().min(8, "Choose the valid-till date"),
+  remarks: z.string().max(300),
+  values: z.object({ od: eye, os: eye, pd_far: n, pd_near: n }),
+});
+
+/** Updates clinical Rx values ONLY before the prescription is approved (or after a correction is requested). */
+export async function updatePrescription(input: unknown): Promise<{ error?: string; ok?: string }> {
+  const gate = await subscriptionGate(); if (gate) return gate;
+  const p = updateSchema.safeParse(input); if (!p.success) return { error: p.error.issues[0].message };
+  const { id, values: v, examined_by, valid_till, remarks } = p.data;
+  const bad = validateRx(v).find((m) => m.startsWith("Enter at least") || m.includes("add an axis")); if (bad) return { error: bad };
+  const rangeErr = rxRangeError(v); if (rangeErr) return { error: rangeErr };
+
+  const sb = supabaseServer();
+  const { data: existing, error: fetchErr } = await sb
+    .from("prescriptions")
+    .select("id, review_status")
+    .eq("id", id)
+    .maybeSingle();
+  if (fetchErr || !existing) return { error: "Prescription not found" };
+  if (existing.review_status === "approved") {
+    return { error: "Approved prescriptions are locked. Use Request correction before editing." };
+  }
+
+  const patch = {
+    examined_by: examined_by || null,
+    valid_till,
+    remarks: remarks || null,
+    purpose: v.od.add || v.os.add ? "Distance & Near" : "Distance",
+    pd_far: v.pd_far,
+    pd_near: v.pd_near,
+    ...Object.fromEntries((["od", "os"] as const).flatMap((s) => Object.entries(v[s]).map(([k, val]) => [`${s}_${k}`, val === "" ? null : val]))),
+    od_axis: fixAxis(v.od.axis),
+    os_axis: fixAxis(v.os.axis),
+  };
+
+  const { error } = await sb.from("prescriptions").update(patch).eq("id", id);
+  if (error) return { error: dbError(error.message) };
+  revalidatePath("/prescriptions");
+  return { ok: "Prescription updated" };
+}

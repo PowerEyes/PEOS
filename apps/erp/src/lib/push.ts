@@ -6,6 +6,7 @@ export const pushConfigured = () => Boolean(process.env.VAPID_PUBLIC_KEY && proc
 /** Delivers the queued notifications (called by the cron route). Dead endpoints (404/410) are removed; other failures retry up to 3 times. */
 export async function deliverPush(limit = 100): Promise<{ sent: number; failed: number; dropped: number }> {
   if (!pushConfigured()) return { sent: 0, failed: 0, dropped: 0 };
+  // @ts-expect-error web-push has no bundled .d.ts in this workspace
   const webpush: any = (await import("web-push")).default;
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:support@poweros.app", process.env.VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
   const db = supabaseAdmin();

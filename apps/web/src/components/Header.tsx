@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Search, Heart, ShoppingBag, User, Menu, X, ChevronDown, ChevronRight, Star, LogOut, Wrench } from "lucide-react";
+import { Search, Heart, ShoppingBag, User, Menu, X, ChevronDown, ChevronRight, LogOut, MapPin, Phone, Mail, Wrench } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { PORTAL_NAV } from "@/lib/portal-nav";
@@ -42,7 +42,7 @@ const QUICK_LINKS: QuickLink[] = [
 
 export function Header({ portal = false }: { portal?: boolean }) {
   const { count } = useCart();
-  const { whatsappNumber } = useSite();
+  const { whatsappNumber, phones } = useSite();
   // `null` on a field = an operator hid that section with the eye toggle.
   // `null` on the whole object = this Header is outside ChromeProvider, so it
   // renders the hardcoded defaults rather than nothing at all.
@@ -124,44 +124,63 @@ export function Header({ portal = false }: { portal?: boolean }) {
     <header ref={hdrRef} className={`sticky top-0 z-40 w-full bg-white transition-shadow ${scrolled ? "shadow-md" : ""}`}>
       {/* Top info bar — the whole bar goes away when `announcement` is hidden */}
       {ann && (
-      <div className="bg-navy-900 px-4 py-1.5 text-center text-[11px] text-slate-300">
-        <span className="hidden sm:inline">📍 {ann.text} &nbsp;·&nbsp; </span>
-        {ann.ctaLabel && <a href={ann.ctaHref || waHref(whatsappNumber)} className="text-gold-400 hover:text-gold-300 transition">💬 {ann.ctaLabel}</a>}
-        <span className="float-right hidden gap-4 sm:flex text-slate-400">
-          <span>EN</span><span>|</span><span>₹ INR</span>
-          <Link href="/store-locator" className="hover:text-gold-400 transition">Find a Store</Link>
-        </span>
+      <div className="bg-navy-900 px-4 py-2 text-[11px] text-slate-200 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+          <Link href="/store-locator" className="hidden items-center gap-1.5 text-slate-300 hover:text-white transition sm:inline-flex">
+            <MapPin size={12} className="text-gold-400 shrink-0" />
+            <span>Mogappair East, Chennai</span>
+          </Link>
+          <p className="mx-auto text-center font-medium text-white sm:mx-0">
+            {ann.text}
+          </p>
+          <div className="hidden items-center gap-3 text-slate-300 md:flex">
+            {(phones[0] || whatsappNumber) && (
+              <a href={ann.ctaHref || waHref(whatsappNumber)} className="inline-flex items-center gap-1 hover:text-gold-400 transition">
+                <Phone size={11} className="text-gold-400" />
+                <span>{phones.length ? phones.slice(0, 2).join(" | ") : whatsappNumber}</span>
+              </a>
+            )}
+            <Link href="/contact" className="inline-flex items-center gap-1 hover:text-gold-400 transition">
+              <Mail size={11} className="text-gold-400" />
+              <span>Contact</span>
+            </Link>
+          </div>
+        </div>
       </div>)}
 
       {/* Main header */}
-      <div className="flex h-16 items-center justify-between gap-3 border-b border-slate-100 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 border-b border-slate-100 px-4 sm:px-6">
         {/* Logo — an uploaded image replaces the monogram; no image keeps 👁 */}
         {logo && (
-        <Link href="/" className="flex shrink-0 items-center gap-2">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
           {logo.image
             ? <StoreImage src={siteImgUrl(logo.image)!} alt={logo.imageAlt || logo.title} width={80} height={80} sizes="160px" priority className="h-10 w-auto max-w-[9rem] shrink-0 object-contain"/>
             : <div className="grid h-10 w-10 place-items-center rounded-full bg-navy-900 text-white font-bold text-lg select-none">{logo.icon}</div>}
           <div className="block">
-            <p className="font-extrabold text-navy-900 text-sm sm:text-base leading-tight">{logo.title}{logo.badge ? <> <span className="text-gold-500">{logo.badge}</span></> : null}</p>
-            <p className="hidden text-[9px] text-slate-400 tracking-widest sm:block">{logo.tagline}</p>
+            <p className="font-extrabold uppercase tracking-tight text-navy-900 text-sm sm:text-base leading-none">{logo.title}{logo.badge ? <> <span className="text-gold-500">{logo.badge}</span></> : null}</p>
+            {logo.tagline && <p className="hidden text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-500 sm:block mt-0.5">{logo.tagline}</p>}
           </div>
         </Link>)}
 
         {/* Search with autocomplete */}
         <div ref={searchRef} className="relative mx-2 hidden flex-1 max-w-xl lg:block">
           <div className="relative">
-            <Search size={16} className="absolute left-4 top-3 text-slate-400 pointer-events-none"/>
             <input
               value={query}
               onChange={e => onQueryChange(e.target.value)}
               onFocus={() => setSearchFocus(true)}
               onKeyDown={e => e.key === "Enter" && goSearch(query)}
-              className="w-full rounded-full border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-navy-700 focus:bg-white focus:shadow-sm"
-              placeholder="Search frames, sunglasses, lenses, brands..."/>
-            {query && (
-              <button onClick={() => { setQuery(""); setSuggestions([]); }} className="absolute right-3 top-2.5 rounded-full p-0.5 hover:bg-slate-200 transition">
-                <X size={14} className="text-slate-400"/>
-              </button>)}
+              className="w-full rounded-full border border-slate-200 bg-slate-50/80 py-2.5 pl-5 pr-11 text-sm outline-none transition focus:border-navy-700 focus:bg-white focus:shadow-sm"
+              placeholder="Search for frames, sunglasses, lenses..."/>
+            {query ? (
+              <button onClick={() => { setQuery(""); setSuggestions([]); }} className="absolute right-3.5 top-2.5 rounded-full p-0.5 hover:bg-slate-200 transition" aria-label="Clear search">
+                <X size={15} className="text-slate-400"/>
+              </button>
+            ) : (
+              <button onClick={() => goSearch(query)} className="absolute right-3.5 top-2.5 text-slate-500 hover:text-navy-900 transition" aria-label="Search">
+                <Search size={17} />
+              </button>
+            )}
           </div>
 
           {/* Autocomplete dropdown */}
@@ -214,24 +233,29 @@ export function Header({ portal = false }: { portal?: boolean }) {
         </div>
 
         {/* Right icons */}
-        <div className="flex items-center gap-1 sm:gap-2">
-          <Link href="/eye-test" className="hidden rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold hover:border-navy-700 transition sm:flex items-center gap-1">👁 Book Eye Test</Link>
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
           {!portal && (
-            <Link href="/repair" className="flex items-center gap-1 rounded-full border border-gold-400 bg-gold-50 px-2.5 py-1.5 text-xs font-semibold text-navy-900 transition hover:bg-gold-100 sm:px-3" aria-label="Register a repair without signing in">
-              <Wrench size={13}/><span className="hidden sm:inline">Register a Repair</span><span className="sm:hidden">Repair</span>
+            <Link
+              href="/repair"
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-gold-500 px-3 py-1.5 text-xs font-bold text-navy-900 shadow-sm transition hover:brightness-105 active:scale-[.98] sm:px-3.5"
+              aria-label="Register a repair without logging in"
+            >
+              <Wrench size={13} />
+              <span className="hidden sm:inline">Register Repair</span>
+              <span className="sm:hidden">Repair</span>
             </Link>
           )}
           <button onClick={() => { setSearchFocus(true); mobileSearchRef.current?.focus(); }} className="rounded-full p-2 hover:bg-slate-100 lg:hidden" aria-label="Search"><Search size={20}/></button>
-          <Link href="/my" className="flex flex-col items-center rounded-full p-2 hover:bg-slate-100" aria-label="Account">
-            <User size={20}/><span className="text-[9px] text-slate-500 hidden sm:block">Account</span>
+          <Link href="/my" className="flex flex-col items-center rounded-xl px-2 py-1 hover:bg-slate-50 transition" aria-label="Account">
+            <User size={19} className="text-navy-900"/><span className="text-[10px] font-medium text-slate-600 hidden sm:block">Account</span>
           </Link>
-          <Link href="/wishlist" className="flex flex-col items-center rounded-full p-2 hover:bg-slate-100" aria-label="Wishlist">
-            <Heart size={20}/><span className="text-[9px] text-slate-500 hidden sm:block">Wishlist</span>
+          <Link href="/wishlist" className="flex flex-col items-center rounded-xl px-2 py-1 hover:bg-slate-50 transition" aria-label="Wishlist">
+            <Heart size={19} className="text-navy-900"/><span className="text-[10px] font-medium text-slate-600 hidden sm:block">Wishlist</span>
           </Link>
-          <Link href="/cart" className="relative flex flex-col items-center rounded-full p-2 hover:bg-slate-100" aria-label="Cart">
-            <ShoppingBag size={20}/>
-            {count > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-items-center rounded-full bg-gold-600 text-[9px] font-bold text-white">{count > 9 ? "9+" : count}</span>}
-            <span className="text-[9px] text-slate-500 hidden sm:block">Cart</span>
+          <Link href="/cart" className="relative flex flex-col items-center rounded-xl px-2 py-1 hover:bg-slate-50 transition" aria-label="Cart">
+            <ShoppingBag size={19} className="text-navy-900"/>
+            <span className="absolute right-0.5 top-0 grid h-4 min-w-[16px] px-1 place-items-center rounded-full bg-gold-500 text-[9px] font-bold text-navy-900">{count > 9 ? "9+" : count}</span>
+            <span className="text-[10px] font-medium text-slate-600 hidden sm:block">Cart</span>
           </Link>
           <button onClick={() => setMobileOpen(true)} className="rounded-full p-2 hover:bg-slate-100 lg:hidden" aria-label="Menu"><Menu size={20}/></button>
         </div>
@@ -239,16 +263,11 @@ export function Header({ portal = false }: { portal?: boolean }) {
 
       {/* Desktop nav — the whole bar is absent when the `nav` section is hidden */}
       {NAVLINKS && (
-      <nav className="hidden border-b border-slate-100 lg:flex" onMouseLeave={() => setMega(null)}>
-        {/* The mega panel is absolutely positioned below the nav row, so the
-            wrapper must not clip it: `overflow-x-auto` would also force
-            overflow-y to `auto` (spec) and cut the panel off to the nav's own
-            height, turning it into a scrollable box instead of a dropdown.
-            Horizontal scrolling stays available while no panel is open. */}
-        <div className={`flex items-center px-6 ${mega ? "overflow-visible" : "overflow-x-auto"}`}>
+      <nav className="hidden border-b border-slate-100 bg-white lg:flex" onMouseLeave={() => setMega(null)}>
+        <div className={`mx-auto flex max-w-7xl items-center justify-center px-6 ${mega ? "overflow-visible" : "overflow-x-auto"}`}>
           {NAVLINKS.map(l => (
             <div key={l.label} className="relative shrink-0" onMouseEnter={() => setMega(l.mega ? l.label : null)}>
-              <Link href={l.href} className={`flex items-center gap-1 px-3.5 py-3.5 text-[13px] font-medium transition whitespace-nowrap ${mega===l.label?"text-navy-900":"text-slate-600 hover:text-navy-900"}`}>
+              <Link href={l.href} className={`flex items-center gap-1 px-3.5 py-3 text-[13px] font-semibold transition whitespace-nowrap ${mega===l.label?"text-navy-900":"text-slate-700 hover:text-navy-900"}`}>
                 {l.label}{l.mega && <ChevronDown size={12} className={`transition ${mega===l.label?"rotate-180":""}`}/>}
               </Link>
               {mega===l.label && l.mega && (

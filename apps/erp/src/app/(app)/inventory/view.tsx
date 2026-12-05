@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { Pill } from "@poweros/ui";
-import { Camera, Check, Glasses, Plus, Search, ScanBarcode, Globe, X, Printer } from "lucide-react";
+import { Camera, Check, Glasses, Plus, Search, ScanBarcode, Globe, X, Printer, FileSpreadsheet, Table2 } from "lucide-react";
 import { KINDS, ctaFor, discountPct, inr, stockState, type Kind } from "@poweros/business-rules";
 import { imgUrl } from "@/lib/image";
 import { ProductDrawer } from "./product-drawer";
@@ -11,6 +11,8 @@ import { PackagesView } from "./packages";
 import { OptionsView } from "./options";
 import { DisplayView } from "./display";
 import { CameraScanner } from "@/components/CameraScanner";
+import { ProductImportExport } from "./import-export";
+import { BulkProductEntry } from "./bulk-entry";
 
 const total = (p: any) => (p.stock ?? []).reduce((a: number, s: any) => a + s.qty, 0);
 const state = (p: any) => { const rows = p.stock ?? []; if (total(p) <= 0) return "out"; return rows.some((s: any) => stockState(s.qty, s.reorder_level) === "low") ? "low" : "in"; };
@@ -19,6 +21,7 @@ const TONE = { in: "green", low: "gold", out: "red" } as const; const LBL = { in
 export function InventoryView({ products, brands, branches, packages, options, gst, canSeeCost }: { canSeeCost: boolean; products: any[]; brands: any[]; branches: any[]; packages: any[]; options: any[]; gst: boolean }) {
   const sp = useSearchParams(); const [tab, setTab] = useState<Kind | "packages" | "options" | "display">("frame"); const [q, setQ] = useState(sp.get("q") ?? ""); const [brand, setBrand] = useState(""); const [sf, setSf] = useState(sp.get("stock") ?? "");
   const [editId, setEditId] = useState<string | "new" | null>(null);
+  const [io, setIo] = useState(false); const [bulk, setBulk] = useState(false);
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState<string[]>([]);
   useEffect(() => { if (sp.get("new")) setEditId("new"); }, [sp]);
   const counts = useMemo(() => Object.fromEntries(KINDS.map((k) => [k.key, products.filter((p) => p.kind === k.key).length])), [products]);
@@ -30,9 +33,17 @@ export function InventoryView({ products, brands, branches, packages, options, g
   function open(code: string) { const hit = products.find((p) => p.barcode === code.trim() || p.sku === code.trim().toUpperCase()); if (hit) { setTab(hit.kind); setEditId(hit.id); setQ(""); } else setQ(code); }
   function scan(e: React.KeyboardEvent) { if (e.key === "Enter") open(q); }
   function cardClick(id: string) { if (selMode) setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); else setEditId(id); }
+  const suggestions = useMemo(() => ({
+    models: products.filter((p) => p.kind === kind).map((p) => p.model),
+    collections: products.map((p) => p.collection),
+  }), [products, kind]);
   return (<div className="mx-auto max-w-6xl space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="font-display text-3xl font-semibold">Inventory</h1><p className="text-slate-500">{products.length} products{attention > 0 && <button onClick={() => { setSf("low"); setTab("frame"); }} className="ml-2 font-medium text-amber-700 underline">{attention} need attention</button>}</p></div>
-      {tab !== "packages" && tab !== "options" && tab !== "display" && <button onClick={() => setEditId("new")} className="btn btn-primary"><Plus size={16} />Add product</button>}</div>
+      {tab !== "packages" && tab !== "options" && tab !== "display" && <div className="flex flex-wrap gap-2">
+        <button onClick={() => setIo(true)} className="btn btn-ghost"><FileSpreadsheet size={16} />Import / export</button>
+        <button onClick={() => setBulk(true)} className="btn btn-ghost"><Table2 size={16} />Bulk entry</button>
+        <button onClick={() => setEditId("new")} className="btn btn-primary"><Plus size={16} />Add product</button>
+      </div>}</div>
     <div className="flex gap-1 overflow-x-auto rounded-2xl bg-white p-1 shadow-sm">{[...KINDS.map((k) => ({ key: k.key as string, label: k.label, n: counts[k.key] })), { key: "packages", label: "Lens packages", n: packages.length }, { key: "options", label: "Lens options", n: options.length }, { key: "display", label: "Display & Shelf", n: products.length }].map((t) => (
       <button key={t.key} onClick={() => setTab(t.key as any)} className={`relative whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition ${tab === t.key ? "text-white" : "text-slate-600 hover:bg-slate-50"}`}>
         {tab === t.key && <motion.span layoutId="invtab" className="absolute inset-0 rounded-xl bg-navy-800" />}<span className="relative">{t.label} <span className="opacity-60">{t.n}</span></span></button>))}</div>
@@ -60,6 +71,8 @@ export function InventoryView({ products, brands, branches, packages, options, g
         <button onClick={() => { setSelMode(false); setSel([]); }} aria-label="Exit select mode" className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white"><X size={16} /></button>
       </div>)}
     <CameraScanner open={cam} onClose={() => setCam(false)} onResult={open} />
-    <ProductDrawer canSeeCost={canSeeCost} open={editId !== null} onClose={() => setEditId(null)} product={cur} kind={kind} brands={brands} branches={branches} gst={gst} />
+    <ProductImportExport open={io} onClose={() => setIo(false)} filters={{ kind: tab === "packages" || tab === "options" || tab === "display" ? undefined : tab, brandId: brand || undefined, q: q || undefined, stock: sf || undefined }} />
+    <BulkProductEntry open={bulk} onClose={() => setBulk(false)} brands={brands} branches={branches} defaultKind={kind} canSeeCost={canSeeCost} />
+    <ProductDrawer canSeeCost={canSeeCost} open={editId !== null} onClose={() => setEditId(null)} product={cur} kind={kind} brands={brands} branches={branches} gst={gst} suggestions={suggestions} />
   </div>);
 }

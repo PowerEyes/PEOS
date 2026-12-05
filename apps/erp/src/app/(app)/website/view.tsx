@@ -5,36 +5,42 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, Reorder } from "framer-motion";
 import { Drawer, Modal, Pill, useConfirm, useToast } from "@poweros/ui";
-import { Globe, Megaphone, Star, BarChart3, Plus, Eye, EyeOff, Pencil, Trash2, ExternalLink, GripVertical, ImagePlus, Maximize2 } from "lucide-react";
+import { Globe, Megaphone, Star, BarChart3, Plus, Eye, EyeOff, Pencil, Trash2, ExternalLink, GripVertical, ImagePlus, Maximize2, Bell, Send } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dbError } from "@poweros/business-rules";
 import { siteImgUrl } from "@/lib/image";
 import { ImageField } from "@/components/ImageField";
 import { BulkUploadModal } from "@/components/BulkUploadModal";
 
-const TABS = ["Homepage","Sections","Products","Choose Lens","Reviews","Analytics"] as const;
+const TABS = ["Homepage","Sections","Products","Choose Lens","Reviews","Push Broadcast","Analytics"] as const;
 // Blank form defaults for a new lens choice. Every card displayed on this
 // screen is read from website_lens_usage — there is no built-in card data.
 const BLANK_USAGE = { code:"", label:"", description:"", icon:"👓", requires_rx:true, requires_add:false, default_design:null, ai:false, display_order:1, is_active:true };
 // Fallback only — used if website_sections is empty (a fresh env that hasn't run
 // 0023). Normally the list is DB-driven so order/visibility is editable in the
 // ERP instead of requiring a redeploy.
-const SECTION_FALLBACK = ["announcement","site_logo","nav","hero","category_card","frame_finder","shape_chip","best_seller","collection_banner","lens_type","lifestyle_chip","feature_card","stores","promo","top_sunglasses","ugc","whatsapp_cta","footer","lenses_guide"];
+const SECTION_FALLBACK = ["announcement","site_logo","nav","hero","category_card","promo_grid_1","best_seller","promo_grid_2","trust_bar","kids_banner","promo_grid_3","shape_chip","brand_showcase","stores","promo","frame_finder","collection_banner","lens_type","lifestyle_chip","feature_card","top_sunglasses","ugc","whatsapp_cta","footer","lenses_guide"];
 // Sections whose rows are singletons/chrome rather than repeated cards — their
 // images are optional, and the empty state explains what the image is for.
 const SECTION_HINT: Record<string, string> = {
-  hero: "21:9 background image. Leave empty to keep the gradient.",
+  hero: "21:9 background or right-side hero image. Leave empty to keep the gradient.",
   site_logo: "Square logo. Leave empty to keep the eye mark.",
   announcement: "Optional banner image behind the text.",
   ugc: "1:1 customer photo. Leave empty to keep the placeholder tile.",
   promo: "Banner image behind the call-to-action.",
+  promo_grid_1: "Wide 16:9 promo card image (Find Your Perfect Frames / Sunglasses).",
+  promo_grid_2: "Wide 16:9 promo card image (Blue Light Defense / Designer Frames).",
+  promo_grid_3: "Wide 16:9 promo card image (Stylish Frames / Computer Glasses).",
+  kids_banner: "Kids eyewear banner photo.",
+  brand_showcase: "Brand logo image (optional — brand name renders if omitted).",
   collection_banner: "4:3 image for this banner card.",
-  category_card: "4:3 image. Leave empty to keep the emoji.",
+  category_card: "Square circular icon/photo. Leave empty to keep the crisp icon.",
+  shape_chip: "Frame shape photo. Leave empty to keep the vector silhouette.",
   stores: "Storefront photo for this card.",
 };
 // Section-level images (edited in the Sections tab) preview at the ratio the
 // site crops to. Everything else defaults to 4:3.
-const SECTION_ASPECT: Record<string, string> = { hero: "aspect-[21/9]", site_logo: "aspect-square" };
+const SECTION_ASPECT: Record<string, string> = { hero: "aspect-[21/9]", kids_banner: "aspect-[21/9]", site_logo: "aspect-square" };
 
 /** section → row ids in display_order, so a drag always starts from what's on screen. */
 function groupIds(rows: any[]): Record<string, string[]> {
@@ -45,8 +51,8 @@ function groupIds(rows: any[]): Record<string, string[]> {
   for (const r of sorted) (out[r.section] ??= []).push(r.id);
   return out;
 }
-const sectionColor: any = { hero:"blue",announcement:"gold",collection_banner:"green",lenses_guide:"purple",promo:"rose" };
-const pillTone: any = { hero:"blue",announcement:"gold",collection_banner:"green",lenses_guide:"purple",promo:"red" };
+const sectionColor: any = { hero:"blue",announcement:"gold",collection_banner:"green",promo_grid_1:"gold",promo_grid_2:"green",promo_grid_3:"purple",kids_banner:"blue",trust_bar:"blue",brand_showcase:"purple",lenses_guide:"purple",promo:"rose" };
+const pillTone: any = { hero:"blue",announcement:"gold",collection_banner:"green",promo_grid_1:"gold",promo_grid_2:"green",promo_grid_3:"purple",kids_banner:"blue",trust_bar:"blue",brand_showcase:"purple",lenses_guide:"purple",promo:"red" };
 
 // Empty form — image fields start null so a brand-new row never writes "".
 const blank = {
@@ -120,6 +126,11 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
   const [previewOpen, setPreviewOpen] = useState(false);
   const [pvHidden, setPvHidden] = useState(true);
   const [previewNonce, setPreviewNonce] = useState(0);
+  const [pushTitle, setPushTitle] = useState("");
+  const [pushBody, setPushBody] = useState("");
+  const [pushUrl, setPushUrl] = useState("/offers");
+  const [pushAudience, setPushAudience] = useState<"all" | "customers" | "staff">("customers");
+  const [pushBusy, setPushBusy] = useState(false);
   useEffect(() => { if (editItem) setF({ ...blank, ...editItem, valid_from: editItem.valid_from??"", valid_until: editItem.valid_until??"", image_path: editItem.image_path??null, image_alt: editItem.image_alt??"", key: editItem.key??"", parent_key: editItem.parent_key??"", icon: editItem.icon??"" }); }, [editItem?.id]);
   useEffect(() => { if (editSec) setSf({ ...editSec, title: editSec.title??"", subtitle: editSec.subtitle??"", image_path: editSec.image_path??null, image_alt: editSec.image_alt??"", bg_color: editSec.bg_color??"", cta_label: editSec.cta_label??"", cta_link: editSec.cta_link??"" }); }, [editSec?.id]);
   const sb = supabaseBrowser;
@@ -432,15 +443,20 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
         <a href={siteUrl||process.env.NEXT_PUBLIC_WEB_URL||"#"} target="_blank" className="btn btn-ghost text-sm"><Globe size={15}/>View website</a>
       </div>
     </div>
-    <div className="flex gap-1 rounded-2xl bg-white p-1 shadow-sm overflow-x-auto">
-      <Link href="/website/pages" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">Pages &amp; Guides</Link>
-      <Link href="/website/blog" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">Blog</Link>
-      <Link href="/website/offers" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">Offers</Link>
-      <Link href="/website/seo" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">SEO</Link>
-      <Link href="/website/media" className="whitespace-nowrap rounded-xl border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-700">Media</Link>
-      <Link href="/website/clinical" className="whitespace-nowrap rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600">Clinical services</Link>
-      {TABS.map(t=><button key={t} onClick={()=>setTab(t)} className={`relative whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium ${tab===t?"text-white":"text-slate-600"}`}>
-        {tab===t&&<motion.span layoutId="wtab" className="absolute inset-0 rounded-xl bg-navy-800"/>}<span className="relative">{t}</span></button>)}</div>
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/website/pages" className="rounded-xl border border-gold-400 bg-white px-3.5 py-1.5 text-xs font-semibold text-gold-700 transition hover:bg-gold-50">Pages &amp; Guides</Link>
+        <Link href="/website/blog" className="rounded-xl border border-gold-400 bg-white px-3.5 py-1.5 text-xs font-semibold text-gold-700 transition hover:bg-gold-50">Blog</Link>
+        <Link href="/website/offers" className="rounded-xl border border-gold-400 bg-white px-3.5 py-1.5 text-xs font-semibold text-gold-700 transition hover:bg-gold-50">Offers</Link>
+        <Link href="/website/seo" className="rounded-xl border border-gold-400 bg-white px-3.5 py-1.5 text-xs font-semibold text-gold-700 transition hover:bg-gold-50">SEO</Link>
+        <Link href="/website/media" className="rounded-xl border border-gold-400 bg-white px-3.5 py-1.5 text-xs font-semibold text-gold-700 transition hover:bg-gold-50">Media</Link>
+        <Link href="/website/clinical" className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">Clinical services</Link>
+      </div>
+      <div className="flex flex-wrap gap-1.5 rounded-2xl bg-white p-1.5 shadow-sm">
+        {TABS.map(t=><button key={t} onClick={()=>setTab(t)} className={`relative whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium transition ${tab===t?"text-white":"text-slate-600 hover:bg-slate-50"}`}>
+          {tab===t&&<motion.span layoutId="wtab" className="absolute inset-0 rounded-xl bg-navy-800"/>}<span className="relative">{t}</span></button>)}
+      </div>
+    </div>
 
     <AnimatePresence mode="wait"><motion.div key={tab} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:.15}}>
       {tab==="Homepage"&&(<div className="space-y-4">
@@ -561,6 +577,63 @@ export function WebsiteController({ content, products, reviews, sections, lensUs
                   {r.status==="pending"&&<><button onClick={()=>approveReview(r.id)} className="text-xs text-emerald-600 font-semibold hover:underline">Approve</button><button onClick={()=>rejectReview(r.id)} className="text-xs text-rose-600 font-semibold hover:underline">Reject</button></>}</div>
               </div>
             </div>))}</div>}
+      </div>)}
+
+      {tab==="Push Broadcast"&&(<div className="card space-y-5 p-6">
+        <div className="flex items-start gap-3">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-navy-50 text-navy-900">
+            <Bell size={20} />
+          </div>
+          <div>
+            <h2 className="font-semibold text-navy-900">PWA Push Notifications</h2>
+            <p className="mt-0.5 text-sm text-slate-500">Send instant web push notifications to subscribed customers and staff devices.</p>
+          </div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <L t="Notification Title">
+            <input className="field" value={pushTitle} onChange={e=>setPushTitle(e.target.value)} placeholder="Flat 20% Off on Blue Light Frames!" maxLength={120}/>
+          </L>
+          <L t="Target Audience">
+            <select className="field" value={pushAudience} onChange={e=>setPushAudience(e.target.value as any)}>
+              <option value="customers">Website Customers</option>
+              <option value="staff">ERP Staff</option>
+              <option value="all">All Subscribers</option>
+            </select>
+          </L>
+        </div>
+        <L t="Message Body">
+          <textarea className="field" rows={3} value={pushBody} onChange={e=>setPushBody(e.target.value)} placeholder="Visit our store or shop online before Sunday." maxLength={240}/>
+        </L>
+        <L t="Destination Path (when clicked)">
+          <input className="field font-mono" value={pushUrl} onChange={e=>setPushUrl(e.target.value)} placeholder="/offers"/>
+        </L>
+        <div className="flex items-center justify-between gap-3 pt-2">
+          <span className="text-xs text-slate-400">Requires VAPID keys configured in environment variables.</span>
+          <button
+            disabled={pushBusy || !pushTitle.trim()}
+            onClick={async () => {
+              setPushBusy(true);
+              try {
+                const res = await fetch("/api/push/send", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ title: pushTitle, body: pushBody, url: pushUrl, audience: pushAudience }),
+                });
+                const j = await res.json();
+                if (!res.ok) throw new Error(j.error || "Failed to send push");
+                toast(`Queued ${j.queued} notification(s) · Sent: ${j.sent ?? 0}`);
+                setPushTitle(""); setPushBody("");
+              } catch (e: any) {
+                toast(e?.message || "Push broadcast failed", "err");
+              } finally {
+                setPushBusy(false);
+              }
+            }}
+            className="btn btn-gold"
+          >
+            <Send size={15}/>{pushBusy ? "Sending…" : "Send Push Broadcast"}
+          </button>
+        </div>
       </div>)}
 
       {tab==="Analytics"&&(<div className="card divide-y divide-slate-100 overflow-hidden">

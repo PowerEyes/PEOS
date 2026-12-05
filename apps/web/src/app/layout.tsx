@@ -8,8 +8,10 @@ import "./globals.css";
 import { CompareBar } from "@/components/CompareBar";
 import { ExitIntentPopup } from "@/components/ExitIntentPopup";
 import { MotionPreferences } from "@/components/motion-preferences";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 import { CartProvider } from "@/lib/cart";
-import { ConfirmProvider, ToastProvider } from "@poweros/ui";
+import { ConfirmProvider, GlobalFormAutoSave, ToastProvider } from "@poweros/ui";
 import { getSiteSettings } from "@/lib/site";
 import { SiteProvider } from "@/lib/site-context";
 import { ChromeProvider } from "@/components/chrome";
@@ -78,6 +80,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {/* Global floating UI — rendered on every page */}
                   <CompareBar />
                   <ExitIntentPopup offer={exitOffer} />
+                  <ServiceWorkerRegister />
+                  <PwaInstallBanner />
+                  <GlobalFormAutoSave appName="web" />
                 </ConfirmProvider>
               </ToastProvider>
             </CartProvider>
