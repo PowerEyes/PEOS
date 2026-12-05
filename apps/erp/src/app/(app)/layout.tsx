@@ -3,6 +3,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { OfflineAgent } from "@/components/OfflineAgent";
+import { PwaInstallBanner } from "@/components/PwaInstallBanner";
+import { GlobalFormAutoSave } from "@poweros/ui";
 import { AnnouncementBanner } from "@/components/announcement-banner";
 import { TemplatesProvider } from "@/components/templates-context";
 import { getPlatformUser } from "@/lib/platform-guard";
@@ -46,6 +48,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <TemplatesProvider templates={tmpls ?? []} storeName={tenantName ?? branches?.[0]?.name ?? ""}>
       <Shell user={{ name: p.full_name ?? user.email!, role: p.role_key, perms: perms ?? [] }} branches={branches ?? []} settings={settings} tenantName={tenantName} platform={isPlatform} version={process.env.NEXT_PUBLIC_APP_VERSION ?? process.env.npm_package_version} webUrl={process.env.NEXT_PUBLIC_WEB_URL} scope={resolveScope(p.role_key, p.branch_id ?? null, (branches ?? []).map((b: any) => b.id))}>
         <OfflineAgent />
+        <PwaInstallBanner />
+        <GlobalFormAutoSave appName="erp" />
         <AnnouncementBanner items={announcements} />
         {children}
       </Shell>

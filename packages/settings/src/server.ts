@@ -1,7 +1,7 @@
-import { canonicalSettingKey, moduleSettingKey } from "./keys";
-import { BUILTIN_SETTING_DEFINITIONS } from "./defaults";
-import { SettingError } from "./errors";
-import { validateSettingValue } from "./schemas";
+import { canonicalSettingKey, moduleSettingKey } from "./keys.ts";
+import { BUILTIN_SETTING_DEFINITIONS } from "./defaults.ts";
+import { SettingError } from "./errors.ts";
+import { validateSettingValue } from "./schemas.ts";
 import type {
   CatalogSettingDefinition,
   SettingDefinition,
@@ -12,7 +12,7 @@ import type {
   SettingsDiagnostic,
   SettingsResolutionContext,
   SettingsSnapshot,
-} from "./types";
+} from "./types.ts";
 
 export const ALL_SETTING_SOURCES: readonly SettingSourceKind[] = [
   "org_settings",

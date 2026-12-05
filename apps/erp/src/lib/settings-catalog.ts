@@ -1,8 +1,10 @@
 import {
   BUILTIN_SETTING_DEFINITIONS,
   canonicalSettingKey,
+  legacySettingKey,
   resolveSettings,
   type CatalogSettingDefinition,
+  type SettingDefinition,
   type SettingSourceKind,
   type SettingValueRow,
   type SettingsDataSource,
@@ -293,4 +295,81 @@ export function legacyAppSettingsFrom(snapshot: SettingsSnapshot): LegacyAppSett
         ? ({ ...(value("numbering.code_prefixes") as Record<string, string>) } as Record<string, string>)
         : {},
   };
+}
+
+// ΓöÇΓöÇ Governance lookups ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// The DB catalog wins key-by-key; the built-in catalog keeps pre-migration and
+// newly added (not yet seeded) keys usable. Unknown keys fail open for
+// enforcement, but are never treated as secrets by accident.
+
+const SECRET_KEY_HINT = /(secret|password|token|credential|api[_-]?key)/i;
+
+export function isSecretSettingKey(
+  key: string,
+  definition?: Pick<SettingDefinition, "isSecret" | "valueType"> | null,
+): boolean {
+  return Boolean(
+    definition?.isSecret ||
+      definition?.valueType === "secret" ||
+      SECRET_KEY_HINT.test(key),
+  );
+}
+
+/** Never pass raw secret material into a client component, export or diff. */
+export function redactSettingValue(
+  key: string,
+  value: unknown,
+  definition?: Pick<SettingDefinition, "isSecret" | "valueType"> | null,
+): unknown {
+  return isSecretSettingKey(key, definition) ? "[redacted]" : value;
+}
+
+/** Resolve a canonical or legacy key to its definition (DB first, code second). */
+export async function loadSettingDefinition(
+  sb: any,
+  key: string,
+): Promise<SettingDefinition | null> {
+  const canonical = canonicalSettingKey(key);
+  const candidates = [...new Set([canonical, key])];
+  try {
+    const byKey = await sb
+      .from("setting_definitions")
+      .select(
+        "key,legacy_key,module,section,label,description,scope,value_type,default_value,json_schema,allowed_values,is_public,is_secret,requires_approval,affects_transactions,snapshot_policy,write_role,write_permission,revalidate_paths,storage_ref,sort_order,version,deprecated,updated_at",
+      )
+      .in("key", candidates)
+      .limit(1)
+      .maybeSingle();
+    if (!byKey.error && byKey.data) return catalogDefinition(byKey.data);
+    const byLegacy = await sb
+      .from("setting_definitions")
+      .select(
+        "key,legacy_key,module,section,label,description,scope,value_type,default_value,json_schema,allowed_values,is_public,is_secret,requires_approval,affects_transactions,snapshot_policy,write_role,write_permission,revalidate_paths,storage_ref,sort_order,version,deprecated,updated_at",
+      )
+      .in("legacy_key", candidates)
+      .limit(1)
+      .maybeSingle();
+    if (!byLegacy.error && byLegacy.data) return catalogDefinition(byLegacy.data);
+  } catch {
+    // Catalog migration not applied yet ΓÇö fall through to the built-ins.
+  }
+  return (
+    BUILTIN_SETTING_DEFINITIONS.find(
+      (definition) =>
+        definition.key === canonical ||
+        definition.key === key ||
+        definition.legacyKey === canonical ||
+        definition.legacyKey === key,
+    ) ?? null
+  );
+}
+
+/** Keys used for the compatibility dual-write into org_settings. */
+export function settingStorageKeys(
+  key: string,
+  definition?: SettingDefinition | null,
+): string[] {
+  const canonical = canonicalSettingKey(key);
+  const legacy = definition?.legacyKey ?? legacySettingKey(canonical);
+  return [...new Set([canonical, legacy, key].filter(Boolean))] as string[];
 }

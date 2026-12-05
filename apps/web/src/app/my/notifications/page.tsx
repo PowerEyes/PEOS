@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { PortalLayout } from "@/components/PortalLayout";
+import { PushNotificationToggle } from "@/components/PushNotificationToggle";
 import { Bell, Package, FileText, Calendar, Star, Gift, AlertCircle } from "lucide-react";
 
 const ICON_MAP: Record<string, any> = {
@@ -106,6 +107,8 @@ export default async function NotificationsPage() {
           <Bell size={36} className="text-white/20 shrink-0"/>
         </div>
       </div>
+
+      <PushNotificationToggle />
 
       {notifs.length === 0 ? (
         <div className="rounded-2xl bg-white border border-slate-100 p-16 text-center">

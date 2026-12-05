@@ -41,7 +41,7 @@ export const NAV: NavGroup[] = [
     { label: "Loyalty & referrals", href: "/loyalty", icon: Heart }] },
   { key: "branches", label: "Branches", icon: Store, items: [{ label: "Branches", href: "/branches", icon: Store }] },
   { key: "reports", label: "Reports & Analytics", icon: BarChart3, items: [
-    { label: "Company overview", href: "/reports/company-overview", icon: Building2 }, { label: "Branch comparison", href: "/reports/branch-comparison", icon: BarChart3 }] },
+    { label: "Business KPIs", href: "/reports/kpi", icon: Gauge }, { label: "Company overview", href: "/reports/company-overview", icon: Building2 }, { label: "Branch comparison", href: "/reports/branch-comparison", icon: BarChart3 }] },
   { key: "website", label: "Website", icon: Globe, items: [
     { label: "Website studio", href: "/website", icon: Globe }, { label: "Pages", href: "/website/pages", icon: FileText },
     { label: "Clinical services", href: "/website/clinical", icon: Eye }, { label: "Coupons", href: "/website/coupons", icon: Tag }] },

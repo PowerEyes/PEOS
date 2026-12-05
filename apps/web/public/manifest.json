@@ -1,8 +1,10 @@
 {
-  "name": "Online Optical Store",
+  "id": "/",
+  "name": "Power Eyes Opticals",
   "short_name": "PowerEyes",
   "description": "Your Family's Vision Partner since 1998",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#0A2240",
   "theme_color": "#0A2240",
@@ -11,5 +13,11 @@
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Eyeglasses", "url": "/eyeglasses" },
+    { "name": "Book Eye Test", "url": "/eye-test" },
+    { "name": "Track Order", "url": "/track-order" },
+    { "name": "My Account", "url": "/my" }
   ]
 }

@@ -5,6 +5,7 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { AppFooter } from "./AppFooter";
 import { CommandPalette } from "./CommandPalette";
+import { GlobalBarcodeScanner } from "./GlobalBarcodeScanner";
 import { ScopeProvider, UserNameProvider } from "./ScopeContext";
 import { getShellCounts, type ShellCounts } from "@/app/(app)/shell-actions";
 
@@ -13,7 +14,7 @@ export function Shell({ children, user, branches = [], tenantName, scope = null,
   scope?: string | null; platform?: boolean; version?: string; webUrl?: string; settings?: unknown;
 }) {
   const path = usePathname();
-  const [drawer, setDrawer] = useState(false), [collapsed, setCollapsed] = useState(false), [pal, setPal] = useState(false);
+  const [drawer, setDrawer] = useState(false), [collapsed, setCollapsed] = useState(false), [pal, setPal] = useState(false), [scanOpen, setScanOpen] = useState(false);
   const [counts, setCounts] = useState<ShellCounts | null>(null), [loading, setLoading] = useState(true);
   useEffect(() => { try { setCollapsed(localStorage.getItem("sidebar-collapsed") === "true"); } catch { /* ignore */ } }, []);
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem("sidebar-collapsed", String(!c)); } catch { /* ignore */ } return !c; });
@@ -29,10 +30,11 @@ export function Shell({ children, user, branches = [], tenantName, scope = null,
     <Sidebar user={{ role: user.role, perms: user.perms, platform }} tenantName={tenantName} branches={branches} scope={scope} collapsed={collapsed} onToggleCollapse={toggle}
       drawerOpen={drawer} onClose={() => setDrawer(false)} badges={counts?.badges ?? {}} />
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-      <TopBar user={user} branches={branches} scope={scope} counts={counts} loading={loading} onMenu={() => setDrawer(true)} onToggleCollapse={toggle} onSearch={() => setPal(true)} />
+      <TopBar user={user} branches={branches} scope={scope} counts={counts} loading={loading} onMenu={() => setDrawer(true)} onToggleCollapse={toggle} onSearch={() => setPal(true)} onScan={() => setScanOpen(true)} />
       <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8"><UserNameProvider value={user.name}><ScopeProvider value={scope}>{children}</ScopeProvider></UserNameProvider></main>
       <AppFooter tenantName={tenantName} branchLabel={branchLabel} version={version} webUrl={webUrl} />
     </div>
     <CommandPalette open={pal} onClose={() => setPal(false)} role={user.role} perms={user.perms} />
+    <GlobalBarcodeScanner open={scanOpen} onClose={() => setScanOpen(false)} />
   </div>);
 }

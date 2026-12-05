@@ -103,6 +103,7 @@ export default function ServiceWorkerRegister() {
         return false;
       }
       setSubscribed(true);
+      window.dispatchEvent(new CustomEvent("pe_push_state", { detail: { subscribed: true } }));
       created = null; // keep the browser subscription that was just saved
       return true;
     } catch {
@@ -140,16 +141,5 @@ export default function ServiceWorkerRegister() {
     };
   }, [subscribe, unsubscribe, isSubscribed]);
 
-  if (!subscribed) return null;
-  return (
-    <div className="fixed bottom-3 right-3 z-40">
-      <button
-        type="button"
-        onClick={() => void unsubscribe()}
-        className="rounded-full border border-slate-300 bg-white/90 px-3 py-1 text-xs text-slate-600 shadow-sm hover:bg-white"
-      >
-        Turn off notifications
-      </button>
-    </div>
-  );
+  return null;
 }

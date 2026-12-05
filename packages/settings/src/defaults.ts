@@ -1,6 +1,6 @@
-import { moduleSettingKey } from "./keys";
-import { MODULE_REGISTRY } from "./modules";
-import type { SettingDefinition, SettingValueType, SnapshotPolicy } from "./types";
+import { moduleSettingKey } from "./keys.ts";
+import { MODULE_REGISTRY } from "./modules.ts";
+import type { SettingDefinition, SettingValueType, SnapshotPolicy } from "./types.ts";
 
 type DefineInput = Pick<
   SettingDefinition,

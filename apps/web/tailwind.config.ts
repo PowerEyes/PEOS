@@ -7,7 +7,7 @@ export default {
   // website_sections. Those strings never appear in source, so Tailwind would
   // purge them; keep the palette it offers available in the shipped CSS.
   safelist: [
-    { pattern: /^(from|via|to)-(slate|navy|gold|blue|amber|emerald|violet|rose|teal|white|black|transparent)(-(50|100|200|300|400|500|600|700|800|900))?$/ },
+    { pattern: /^(from|via|to)-(slate|stone|navy|gold|blue|sky|indigo|amber|yellow|orange|emerald|violet|rose|pink|teal|white|black|transparent)(-(50|100|200|300|400|500|600|700|800|900|950))?$/ },
   ],
   theme: { extend: {
     animation: { "fade-in": "fadeIn .4s ease-out", "slide-up": "slideUp .4s ease-out" },

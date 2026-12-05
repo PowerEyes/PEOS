@@ -570,8 +570,8 @@ export function Pos({
   );
 
   const cartBody = (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 space-y-3 overflow-y-auto p-4">
+    <div className="flex h-full flex-col bg-white">
+      <div className="flex-1 space-y-3.5 overflow-y-auto p-5">
         {lines.length === 0 && (
           <div className="grid place-items-center py-16 text-center text-slate-500">
             <ShoppingBag className="mb-2" size={36} />
@@ -586,7 +586,7 @@ export function Pos({
             key={l.key}
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            className="rounded-2xl border border-slate-100 p-3"
+            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -707,8 +707,8 @@ export function Pos({
           </div>
         )}
       </div>
-      <div className="space-y-3 border-t border-slate-100 bg-slate-50 p-4 text-sm">
-        <div className="space-y-1">
+      <div className="space-y-4 border-t border-slate-200 bg-slate-50/90 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-sm">
+        <div className="space-y-1.5">
           <p className="flex justify-between">
             <span className="text-slate-500">Subtotal</span>
             {inr(r2(sub))}
@@ -798,7 +798,7 @@ export function Pos({
         <button
           disabled={busy || !gateOk}
           onClick={submit}
-          className="btn btn-gold w-full !py-3 text-base disabled:opacity-50"
+          className="btn btn-gold w-full !py-3.5 text-base font-bold shadow-md disabled:opacity-50"
         >
           {busy
             ? "Saving…"

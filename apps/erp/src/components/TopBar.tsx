@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LifeBuoy, LogOut, Menu, PanelLeft, Search } from "lucide-react";
+import { LifeBuoy, LogOut, Menu, PanelLeft, ScanBarcode, Search } from "lucide-react";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { BranchSwitcher } from "./BranchSwitcher";
 import { QuickCreate } from "./QuickCreate";
@@ -10,9 +10,9 @@ import { crumbsFor } from "@/lib/nav";
 import { ROLE_LABELS } from "@/lib/rbac";
 import type { ShellCounts } from "@/app/(app)/shell-actions";
 
-export function TopBar({ user, branches, scope, counts, loading, onMenu, onToggleCollapse, onSearch }: {
+export function TopBar({ user, branches, scope, counts, loading, onMenu, onToggleCollapse, onSearch, onScan }: {
   user: { name: string; role: string; perms?: string[] }; branches: { id: string; name: string }[]; scope: string | null; counts: ShellCounts | null; loading: boolean;
-  onMenu: () => void; onToggleCollapse: () => void; onSearch: () => void;
+  onMenu: () => void; onToggleCollapse: () => void; onSearch: () => void; onScan: () => void;
 }) {
   const title = crumbsFor(usePathname()).slice(-1)[0]?.label ?? "";
   return (<header className="z-10 flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 shadow-sm sm:px-5">
@@ -23,6 +23,10 @@ export function TopBar({ user, branches, scope, counts, loading, onMenu, onToggl
       <Search size={13} /><span className="flex-1 text-left">Search customers, products, orders, staff…</span><kbd className="rounded border border-slate-200 bg-white px-1.5 text-[10px]">⌘K</kbd></button></div>
     <div className="flex items-center gap-1.5">
       <button onClick={onSearch} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 md:hidden" aria-label="Search"><Search size={18} /></button>
+      <button onClick={onScan} className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-navy-900 transition hover:border-navy-300 hover:bg-navy-50" aria-label="Scan barcode">
+        <ScanBarcode size={15} className="text-gold-600" />
+        <span className="hidden sm:inline">Scan</span>
+      </button>
       <div className="hidden sm:block"><BranchSwitcher branches={branches} scope={scope} /></div>
       <QuickCreate role={user.role} perms={user.perms} />
       <NotificationPanel counts={counts} loading={loading} />
